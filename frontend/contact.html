@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contact — MediaX</title>
+<meta name="description" content="Get in touch with the MediaX team.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="legal.css">
+</head>
+<body>
+<header>
+    <div class="wrap">
+<a class="logo" href="index.html">MediaX</a>
+<input type="checkbox" id="mt" aria-hidden="true">
+<label class="menu" for="mt" aria-label="Menu">&#9776;</label>
+<nav class="nav">
+<a class="l" href="index.html#/">Home</a>
+<a class="l" href="index.html#/youtube">YouTube</a>
+<a class="l" href="index.html#/instagram">Instagram</a>
+<a class="l" href="index.html#/audio">Audio</a>
+<a class="l" href="index.html#/faq">FAQ</a>
+<a class="l" href="index.html#/about">About</a>
+<a class="btn sm gs" href="index.html#/">Get Started</a>
+</nav>
+</div>
+</header>
+
+<main>
+<div class="ph">
+    <div class="wrap">
+        <p class="crumb">
+            <a href="index.html">Home</a> / Company</p>
+            <h1>Contact</h1>
+            <p>Questions, feedback or a notice for our team? Send us a message.</p>
+        </div>
+    </div>
+<div class="wrap cgrid">
+<div class="card">
+<h2>Send a message</h2>
+<!-- Replace action with your form endpoint. mailto works without a backend but depends on the visitor's email app. -->
+<form action="mailto:contactmediax@gmail.com" method="post" enctype="text/plain">
+<div class="row2">
+<div class="field">
+    <label for="n">Name</label>
+    <input id="n" name="name" type="text" autocomplete="name" required>
+</div>
+
+<div class="field">
+    <label for="e">Email</label>
+    <input id="e" name="email" type="email" autocomplete="email" required>
+</div>
+
+</div>
+<div class="field">
+    <label for="t">Topic</label>
+    <select id="t" name="topic">
+        <option>General question</option>
+        <option>Problem with a URL</option>
+        <option>Bug report</option>
+        <option>Privacy request</option>
+        <option>Copyright notice</option>
+        <option>Other</option>
+    </select>
+</div>
+
+<div class="field">
+    <label for="m">Message</label>
+    <textarea id="m" name="message" required></textarea>
+</div>
+
+<button class="btn full-m" type="submit">Send message</button>
+<p class="hint">For a problem with a URL, include the link and what you expected to happen. Do not send passwords or sensitive information.</p>
+</form>
+</div>
+
+<aside>
+<div class="card">
+    <h3>Email</h3>
+    <p><span class="todo">[contactmediax@gmail.com]</span></p>
+</div>
+
+<div class="card">
+    <h3>Response time</h3>
+    <p>We aim to reply within <span class="todo">[2–3 business days]</span>.</p>
+</div>
+
+<div class="card">
+    <h3>Related</h3>
+    <p><a href="copyright.html">Copyright notices</a><br>
+        <a href="privacy.html">Privacy requests</a><br>
+        <a href="index.html#/faq">FAQ</a></p>
+    </div>
+</aside>
+</div>
+</main>
+
+<footer>
+    <div class="wrap">
+<div class="fg">
+<div>
+    <h4 style="font-size:18px">MediaX</h4>
+    <p>A straightforward media utility for supported YouTube and Instagram URLs.</p>
+</div>
+
+<div>
+    <h4>Media</h4>
+    <a href="index.html#/youtube">YouTube</a>
+    <a href="index.html#/instagram">Instagram</a>
+    <a href="index.html#/audio">Audio</a>
+</div>
+
+<div>
+    <h4>Company</h4>
+    <a href="index.html#/about">About</a>
+    <a href="index.html#/faq">FAQ</a>
+    <a href="contact.html">Contact</a>
+</div>
+
+<div>
+    <h4>Legal</h4>
+    <a href="privacy.html">Privacy</a>
+    <a href="terms.html">Terms</a>
+    <a href="copyright.html">Copyright</a>
+</div>
+</div>
+<p class="cp">&copy; 2026 MediaX &middot; Not affiliated with YouTube or Instagram.</p>
+</div>
+</footer>
+
+</body>
+</html>

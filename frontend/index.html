@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MediaX</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#FFFFFF;--panel:#F5F6F7;--text:#111111;--muted:#6B7280;--border:#E5E7EB;--blue:#2563EB;--blue-h:#1D4ED8;--err:#B91C1C;--sh:0 1px 2px rgba(17,17,17,.06);
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#111111;--panel:#1A1B1D;--text:#F5F6F7;--muted:#9CA3AF;--border:#2A2C2F;--blue:#3B82F6;--blue-h:#60A5FA;--err:#F87171;--sh:none}}
+:root[data-theme="dark"]{--bg:#111111;--panel:#1A1B1D;--text:#F5F6F7;--muted:#9CA3AF;--border:#2A2C2F;--blue:#3B82F6;--blue-h:#60A5FA;--err:#F87171;--sh:none}
+html{scroll-padding-top:calc(72px + env(safe-area-inset-top,0px))}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:400 16px/1.65 Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{width:min(92%,1100px);margin-inline:auto}
+a{color:var(--blue)}
+h1,h2,h3,h4,p{margin:0}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:1px solid var(--border)}
+header .wrap{display:flex;align-items:center;height:64px}
+.logo{font-weight:700;font-size:22px;letter-spacing:-.02em;color:var(--text);text-decoration:none}
+.nav{display:flex;align-items:center;flex:1;margin-left:40px;gap:28px}
+.nav a.l{color:var(--muted);text-decoration:none;font-size:14px;font-weight:500;padding:22px 0 19px;border-bottom:2px solid transparent}
+.nav a.l:hover{color:var(--text)}.nav a.l.on{color:var(--blue);border-bottom-color:var(--blue)}
+.nav .gs{margin-left:auto}
+.menu{display:none;margin-left:auto;background:none;color:var(--text);height:40px;width:40px;padding:0;font-size:22px}
+.btn{display:inline-flex;align-items:center;justify-content:center;height:44px;padding:0 20px;border:0;border-radius:6px;background:var(--blue);color:#fff;font:inherit;font-size:15px;font-weight:600;cursor:pointer;text-decoration:none;white-space:nowrap}
+.btn:hover{background:var(--blue-h)}.btn:disabled{opacity:.6;cursor:not-allowed}
+.btn.sm{height:36px;padding:0 16px;font-size:14px}
+:is(a,button,input,select,summary):focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.page{animation:in .25s ease-out}
+@keyframes in{from{opacity:0;transform:translateY(6px)}}
+.hero{padding:88px 0 40px;text-align:center}
+.hero h1,.ph h1{font-size:clamp(32px,5vw,42px);line-height:1.2;letter-spacing:-.02em;font-weight:700;margin-bottom:16px}
+.hero p.s,.ph p.s{color:var(--muted);max-width:560px;margin:0 auto 40px;font-size:17px}
+.ph{padding:72px 0 40px;text-align:center}
+.src{text-align:center;color:var(--muted);font-size:14px;font-weight:500;margin-top:20px}
+section{padding:72px 0}.alt{background:var(--panel);border-block:1px solid var(--border)}
+h2{font-size:28px;line-height:1.25;letter-spacing:-.01em;font-weight:600;margin-bottom:32px;text-align:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:20px}
+.box{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:24px;box-shadow:var(--sh)}
+.box h3{font-size:16px;font-weight:600;margin-bottom:8px}.box p{color:var(--muted);font-size:15px}
+.n{font-size:13px;font-weight:600;color:var(--muted);letter-spacing:.04em;margin-bottom:8px;display:block}
+.dl{max-width:900px;margin:0 auto;text-align:left;padding:24px}
+.lb,.sel label{display:block;font-size:14px;font-weight:500;margin-bottom:8px}
+.field{position:relative}.permission{display:flex;gap:10px;align-items:flex-start;margin-top:14px;color:var(--muted);font-size:13px;line-height:1.5}.permission input{width:auto;height:auto;margin-top:4px;flex:none}
+input[type=url]{width:100%;height:48px;padding:0 84px 0 16px;border:1px solid var(--border);border-radius:6px;background:var(--panel);color:var(--text);font:inherit;font-size:15px}
+.paste{position:absolute;right:6px;top:6px;height:36px;padding:0 14px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);font:inherit;font-size:13px;font-weight:500;cursor:pointer}
+.paste:hover{background:var(--panel)}
+.sel{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+select{width:100%;height:44px;padding:0 12px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);font:inherit;font-size:14px}
+.act{display:flex;justify-content:flex-end;margin-top:16px}
+.out:not(:empty){margin-top:24px;border-top:1px solid var(--border);padding-top:24px}
+.msg{display:flex;gap:12px;align-items:flex-start}
+.msg strong{display:block;font-size:15px;font-weight:600}.msg p{color:var(--muted);font-size:14px}
+.msg.err strong{color:var(--err)}
+.sp{width:18px;height:18px;margin-top:3px;border:2px solid var(--border);border-top-color:var(--blue);border-radius:50%;animation:r .8s linear infinite;flex:none}
+@keyframes r{to{transform:rotate(360deg)}}
+.top{display:flex;gap:20px;align-items:flex-start}
+.th{width:200px;aspect-ratio:16/9;border-radius:8px;background:var(--panel);border:1px solid var(--border);color:var(--muted);font-size:12px;font-weight:500;display:flex;align-items:center;justify-content:center;flex:none;overflow:hidden}
+.th img{width:100%;height:100%;object-fit:cover}
+.top h3{font-size:18px;font-weight:600;line-height:1.4}.top p{color:var(--muted);font-size:14px}
+.res h4{font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:24px 0 4px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+.fr,.kv{display:flex;align-items:center;gap:16px;padding:12px 0;border-bottom:1px solid var(--border);font-size:15px}
+.fn{flex:1}.fn b{font-weight:600;margin-right:10px}.fn i{font-style:normal;color:var(--muted)}
+.sz{color:var(--muted);font-size:14px;min-width:70px;text-align:right}
+.kv span:first-child{color:var(--muted);width:100px}
+.res .btn.full{margin-top:20px}
+.note{color:var(--muted);font-size:13px;margin-top:12px}
+details.mi{margin-top:20px;font-size:14px;color:var(--muted)}details.mi summary{cursor:pointer;font-weight:500;color:var(--text)}details.mi p{margin-top:8px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:20px;list-style:none;padding:0;margin:0}
+.ul{list-style:none;padding:0;margin:0 auto;max-width:560px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ul li{border:1px solid var(--border);border-radius:8px;padding:14px 16px;font-size:15px;font-weight:500;background:var(--bg)}
+.acc{max-width:760px;margin:0 auto}
+.ac{border:1px solid var(--border);border-radius:8px;margin-bottom:12px;background:var(--bg)}
+.q{display:flex;justify-content:space-between;width:100%;height:auto;padding:16px 20px;background:none;color:var(--text);font:inherit;font-weight:600;text-align:left;border-radius:8px}
+.q:hover{background:var(--panel)}.q::after{content:"+";color:var(--muted);font-weight:400;font-size:20px;line-height:1}
+.ac.open .q::after{content:"–"}
+.a{display:grid;grid-template-rows:0fr;transition:grid-template-rows .2s ease}
+.ac.open .a{grid-template-rows:1fr}.a>div{overflow:hidden}.a p{padding:0 20px 18px;color:var(--muted);font-size:15px}
+.txt{max-width:640px;margin:0 auto 48px;text-align:center;color:var(--muted);font-size:17px}
+.site{display:block;text-decoration:none;color:inherit}a.site:hover{border-color:var(--blue)}
+.tag{display:inline-block;font-size:12px;font-weight:600;color:var(--muted);border:1px solid var(--border);border-radius:4px;padding:1px 8px;margin-bottom:12px}
+footer{border-top:1px solid var(--border);padding:56px 0 32px;font-size:14px;color:var(--muted)}
+.fg{display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr;gap:32px}
+footer h4{color:var(--text);font-size:14px;font-weight:600;margin-bottom:12px}
+footer a{display:block;color:var(--muted);text-decoration:none;margin-bottom:8px}footer a:hover{color:var(--blue)}
+.cp{margin-top:40px;padding-top:20px;border-top:1px solid var(--border);text-align:center}
+@media (max-width:1024px){.fg{grid-template-columns:1fr 1fr}}
+@media (max-width:640px){
+.menu{display:block}.nav{display:none;position:absolute;left:0;right:0;top:64px;flex-direction:column;align-items:stretch;gap:0;margin:0;padding:8px 4%;background:var(--bg);border-bottom:1px solid var(--border)}
+header.open .nav{display:flex}.nav a.l{padding:14px 0;border-bottom:1px solid var(--border)}.nav .gs{margin:12px 0}
+.hero{padding:56px 0 24px}.ph{padding:48px 0 24px}section{padding:56px 0}.dl{padding:16px}
+.top{flex-direction:column}.th{width:100%}.sel,.ul{grid-template-columns:1fr}.act .btn,.res .btn.full{width:100%}
+.fr{flex-wrap:wrap}.fn{flex:1 1 60%}.fg{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header id="hd"><div class="wrap">
+<a class="logo" href="#/">MediaX</a>
+<button class="menu" id="mn" aria-label="Menu">&#9776;</button>
+<div class="nav" id="nv">
+<a class="l" data-r="home" href="#/">Home</a><a class="l" data-r="youtube" href="#/youtube">YouTube</a><a class="l" data-r="instagram" href="#/instagram">Instagram</a><a class="l" data-r="audio" href="#/audio">Audio</a><a class="l" data-r="faq" href="#/faq">FAQ</a><a class="l" data-r="about" href="#/about">About</a>
+<a class="btn sm gs" id="gs" href="#/">Get Started</a>
+</div></div></header>
+<main id="view"></main>
+<footer><div class="wrap">
+<div class="fg">
+<div><h4 style="font-size:18px">MediaX</h4><p>A straightforward media utility for supported YouTube and Instagram URLs.</p></div>
+<div><h4>Media</h4><a href="#/youtube">YouTube</a><a href="#/instagram">Instagram</a><a href="#/audio">Audio</a></div>
+<div><h4>Company</h4><a href="#/about">About</a><a href="#/faq">FAQ</a><a href="contact.html">Contact</a></div>
+<div><h4>Legal</h4><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="copyright.html">Copyright</a></div>
+</div>
+<p class="cp">&copy; 2026 MediaX &middot; Not affiliated with YouTube or Instagram.</p>
+</div></footer>
+<script>
+// Live mode is detected automatically: the page calls GET /api/health on its own origin.
+// If the backend answers, real requests are used; otherwise the page runs in demo mode.
+var LOCAL=location.protocol==="file:"||/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+// Opened from a file or another local dev server (e.g. :5500)? Talk to the MediaX server on :3000.
+var API_BASE=(location.protocol==="file:"||(LOCAL&&location.port!=="3000"))?"http://localhost:3000":"",LIVE=false,CONFIGURED=false;
+var READY=fetch(API_BASE+"/api/health").then(async function(r){if(r.ok){LIVE=true;var h=await r.json();CONFIGURED=!!h.configured}}).catch(function(){});
+var $=function(s,r){return(r||document).querySelector(s)};
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+var HOST={youtube:/^(www\.|m\.|music\.)?(youtube\.com|youtu\.be)$/i,instagram:/^(www\.)?instagram\.com$/i};
+var ERR={offline:["Server unreachable","Start the MediaX server (npm start in the server folder), then open http://localhost:3000."],invalid:["Invalid URL","Please enter a valid YouTube or Instagram URL."],unsupported:["Unsupported URL","This URL isn't currently supported by MediaX."],private:["Private content","This media isn't publicly accessible."],failed:["Processing failed","We couldn't process this URL. Please verify the URL and try again."],server:["Server error","MediaX is temporarily unable to process this request. Please try again later."],rate:["Rate limit","Too many requests were made in a short period. Please wait and try again."]};
+function kind(v){var u;try{u=new URL(v)}catch(e){return"invalid"}
+if(!/^https?:$/.test(u.protocol))return"invalid";
+return HOST.youtube.test(u.hostname)?"youtube":HOST.instagram.test(u.hostname)?"instagram":"unsupported"}
+function dur(s){var h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return(h?h+":"+String(m).padStart(2,"0"):m)+":"+String(x).padStart(2,"0")}
+function code(st){return st==403||st==404?"private":st==422?"unsupported":st==429?"rate":st>=500?"server":"failed"}
+async function bad(r){var b={};try{b=await r.json()}catch(e){}throw{code:ERR[b.error]?b.error:code(r.status)}}
+async function info(v,mode){
+await READY;if(!LIVE)throw{code:"offline"};if(!CONFIGURED)throw{code:"setup"}
+var r;try{r=await fetch(API_BASE+"/api/media/info",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url:v,mode:mode,authorized:true})})}catch(e){throw{code:"server"}}
+if(!r.ok)await bad(r);return r.json()}
+
+function dl(mode){
+var au=mode==="audio",root=el("div","box dl"),id="u"+mode;
+root.innerHTML='<label class="lb" for="'+id+'">Media URL</label><div class="field"><input id="'+id+'" type="url" placeholder="Paste a '+(au?"YouTube":"YouTube or Instagram")+' URL" autocomplete="off"><button type="button" class="paste">Paste</button></div>'+
+'<label class="permission"><input class="permit" type="checkbox"> I own this content or have permission to save it, and my use complies with applicable law and platform terms.</label>'+
+'<div class="act"><button type="button" class="btn go">'+(au?"Process":"Process URL")+'</button></div><div class="out" aria-live="polite"></div>';
+var inp=$("input[type=url]",root),permit=$(".permit",root),out=$(".out",root),go=$(".go",root);
+function msg(c,t,x,sp){out.innerHTML="";var m=el("div","msg "+c);if(sp)m.appendChild(el("div","sp"));var d=el("div");d.appendChild(el("strong","",t));d.appendChild(el("p","",x));m.appendChild(d);out.appendChild(m)}
+function fail(c){msg("err",ERR[c][0],ERR[c][1])}
+function note(x){var n=$(".note",out);if(!n){n=el("p","note");out.appendChild(n)}n.textContent=x}
+async function get(f,v){
+await READY;if(!LIVE)return fail("offline");if(!CONFIGURED)return fail("setup");
+note("Preparing download… this can take up to a minute.");
+try{var r=await fetch(API_BASE+"/api/media/download",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url:v,format:f.id,authorized:true})});
+if(!r.ok)await bad(r);var d=await r.json(),a=document.createElement("a");
+a.href=API_BASE+d.downloadUrl;a.download=d.filename||"";document.body.appendChild(a);a.click();a.remove();note("Download started.")}
+catch(e){fail(e.code||"failed")}}
+function show(d,v){
+out.innerHTML="";var r=el("div","res"),top=el("div","top"),th=el("div","th"),tx=el("div");
+if(d.thumbnail){var im=el("img");im.referrerPolicy="no-referrer";im.alt="";im.onerror=function(){th.textContent="No preview"};im.src=d.thumbnail;th.appendChild(im)}else th.textContent="No preview";
+tx.appendChild(el("h3","",d.title));tx.appendChild(el("p","",d.source==="instagram"?"Instagram":"YouTube"));if(d.duration)tx.appendChild(el("p","",dur(d.duration)));
+top.appendChild(th);top.appendChild(tx);r.appendChild(top);
+if(au){
+var af=d.formats.filter(function(f){return f.type==="audio"}),f=af[0];
+if(!f){out.appendChild(r);return fail("failed")}
+r.appendChild(el("h4","","Output"));
+[["Format",f.container],["Quality",f.label],["Duration",d.duration?dur(d.duration):"Not available"]].forEach(function(p){var k=el("div","kv");k.appendChild(el("span","",p[0]));k.appendChild(el("span","",p[1]));r.appendChild(k)});
+var b=el("button","btn full","Download Audio");b.type="button";b.onclick=function(){get(f,v)};r.appendChild(b)
+}else{
+r.appendChild(el("h4","","Available formats"));
+["video","audio"].forEach(function(t){var fs=d.formats.filter(function(f){return f.type===t});if(!fs.length)return;
+r.appendChild(el("h4","",t==="video"?"Video":"Audio"));
+fs.forEach(function(f){var row=el("div","fr"),n=el("span","fn");n.appendChild(el("b","",f.container));n.appendChild(el("i","",f.label));
+row.appendChild(n);row.appendChild(el("span","sz",f.size||""));var b=el("button","btn sm","Download");b.type="button";b.onclick=function(){get(f,v)};row.appendChild(b);r.appendChild(row)})});
+}
+var mi=el("details","mi");mi.appendChild(el("summary","","More information"));mi.appendChild(el("p","","Only formats available and permitted by the source are shown. Availability can change."));r.appendChild(mi);
+out.appendChild(r)}
+$(".paste",root).onclick=function(){if(navigator.clipboard&&navigator.clipboard.readText)navigator.clipboard.readText().then(function(t){inp.value=t.trim()}).catch(function(){inp.focus()});else inp.focus()};
+inp.onkeydown=function(e){if(e.key==="Enter")go.click()};
+go.onclick=async function(){
+var v=inp.value.trim(),k=kind(v);
+if(!permit.checked)return fail("permission");
+if(k==="invalid")return fail("invalid");
+if(k==="unsupported"||((mode==="youtube"||mode==="instagram")&&k!==mode)||(mode==="audio"&&k!=="youtube"))return fail("unsupported");
+go.disabled=true;msg("","Processing URL","We're retrieving the available media information...",1);
+try{show(await info(v,mode),v)}catch(e){fail(e.code||"failed")}
+go.disabled=false};
+return root}
+
+var FQ=[["What is MediaX?","MediaX is a media utility that processes supported YouTube and Instagram URLs and provides available media formats."],
+["Does MediaX support video and audio?","Yes. Where supported, MediaX can provide available video and audio formats."],
+["Do I need an account?","No. MediaX doesn't require an account."],
+["Why isn't my URL working?","The URL may be unsupported, unavailable, private, restricted, expired, or otherwise inaccessible."],
+["Can I download copyrighted content?","Users should only download content they have permission to save or use and should comply with applicable platform terms and copyright law."],
+["Does MediaX store downloaded files?","Files are processed temporarily to deliver your download. [Replace with your backend's actual retention behavior.]"]];
+function faq(list){var w=el("div","acc");
+(list==="all"?[0,1,2,3,4,5]:list.split(",")).forEach(function(i){var it=FQ[i],c=el("div","ac"),b=el("button","q",it[0]),a=el("div","a"),d=el("div");
+b.type="button";b.setAttribute("aria-expanded","false");d.appendChild(el("p","",it[1]));a.appendChild(d);c.appendChild(b);c.appendChild(a);
+b.onclick=function(){var o=c.classList.toggle("open");b.setAttribute("aria-expanded",o)};w.appendChild(c)});return w}
+// Edit these five. Leave url empty until a site is public; it then shows as "Coming soon".
+var SITES=[
+{name:"Lumivision AI",desc:"An AI image generator that turns text prompts into high-quality visuals, built for fast and simple creation.",url:""},
+{name:"AniStream",desc:"An anime streaming platform focused on easy discovery and a clean, distraction-free viewing experience.",url:""},
+{name:"AI Prompt Generator",desc:"A tool for writing clear, effective prompts for AI models, so you get better results with less trial and error.",url:""},
+{name:"Noctra Music",desc:"A music streaming web app for discovering, saving and playing the music you love.",url:""},
+{name:"Nexus AI",desc:"A conversational AI assistant for questions, writing and everyday tasks.",url:""}
+];
+function sites(){var g=el("div","grid");SITES.forEach(function(s){var live=!!s.url,c=el(live?"a":"div","box site");
+if(live){c.href=s.url;c.target="_blank";c.rel="noopener"}
+c.appendChild(el("span","tag",live?"Live":"Coming soon"));c.appendChild(el("h3","",s.name));c.appendChild(el("p","",s.desc));g.appendChild(c)});return g}
+function steps(a){return'<ol class="steps">'+a.map(function(s,i){return'<li class="box"><span class="n">0'+(i+1)+'</span><h3>'+s+'</h3></li>'}).join("")+'</ol>'}
+var HOW='<section class="alt"><div class="wrap"><h2>How it works</h2>'+steps(["Paste URL","Process media","Select format","Save available media"])+'</div></section>';
+var P={
+home:["MediaX — Download media. Simply.",'<div class="wrap hero"><h1>Download media. Simply.</h1><p class="s">MediaX provides a straightforward way to process supported YouTube and Instagram media links and save available video or audio formats.</p><div data-dl="any"></div><p class="src">Supported sources: YouTube · Instagram</p></div>'+
+'<section class="alt"><div class="wrap"><h2>How it works</h2><div class="grid"><div class="box"><span class="n">01</span><h3>Paste URL</h3><p>Copy a public link and paste it above.</p></div><div class="box"><span class="n">02</span><h3>Process URL</h3><p>We retrieve the available media information.</p></div><div class="box"><span class="n">03</span><h3>Select format</h3><p>Choose a video or audio format and save it.</p></div></div></div></section>'+
+'<section><div class="wrap"><h2>Built for simplicity</h2><p class="txt">Clear interface · Fast processing · Straightforward results</p></div></section>'+
+'<section class="alt"><div class="wrap"><h2>More projects</h2><p class="txt" style="margin-bottom:32px">Other things we are building.</p><div data-sites></div></div></section><section><div class="wrap"><h2>FAQ</h2><div data-faq="0,3,4,5"></div></div></section>'],
+youtube:["YouTube Media Downloader — MediaX",'<div class="wrap ph"><h1>YouTube Media Downloader</h1><p class="s">Process supported YouTube URLs and select an available video or audio format.</p><div data-dl="youtube"></div></div><section class="alt"><div class="wrap"><h2>Supported media</h2><ul class="ul"><li>Video</li><li>Audio</li><li>Available resolutions</li><li>Available audio qualities</li></ul></div></section>'+HOW],
+instagram:["Instagram Media Downloader — MediaX",'<div class="wrap ph"><h1>Instagram Media Downloader</h1><p class="s">Process supported Instagram media URLs and save available media formats where permitted.</p><div data-dl="instagram"></div></div><section class="alt"><div class="wrap"><h2>Supported content</h2><ul class="ul"><li>Public posts</li><li>Public reels</li><li>Public videos</li><li>Available audio</li></ul><p class="txt" style="margin:24px auto 0;font-size:15px">Not every Instagram URL can be processed. Availability depends on the content and its privacy settings.</p></div></section>'+HOW],
+audio:["Audio Downloader — MediaX",'<div class="wrap ph"><h1>Audio Downloader</h1><p class="s">Extract available audio from supported YouTube links.</p><div data-dl="audio"></div></div>'],
+faq:["FAQ — MediaX",'<div class="wrap ph"><h1>Frequently asked questions</h1><p class="s">Answers to common questions about MediaX.</p><div data-faq="all"></div></div>'],
+about:["About — MediaX",'<div class="wrap ph"><h1>About MediaX</h1><p class="txt">MediaX is a straightforward media utility built to make supported media processing simple and accessible. Our goal is to provide a clean interface without unnecessary complexity.</p><h2>Our principles</h2><div class="grid" style="text-align:left"><div class="box"><h3>Simple</h3><p>Clear controls and an easy-to-understand workflow.</p></div><div class="box"><h3>Reliable</h3><p>Straightforward processing and clear error messages.</p></div><div class="box"><h3>Responsible</h3><p>Designed with platform rules, copyright, and user privacy in mind.</p></div></div></div>']};
+function render(){
+var r=location.hash.replace(/^#\/?/,"")||"home";if(!P[r])r="home";
+document.title=P[r][0];var v=$("#view");v.innerHTML='<div class="page">'+P[r][1]+'</div>';
+v.querySelectorAll("[data-dl]").forEach(function(n){n.replaceWith(dl(n.dataset.dl))});
+v.querySelectorAll("[data-sites]").forEach(function(n){n.replaceWith(sites())});
+v.querySelectorAll("[data-faq]").forEach(function(n){n.replaceWith(faq(n.dataset.faq))});
+document.querySelectorAll(".nav a.l").forEach(function(a){a.classList.toggle("on",a.dataset.r===r)});
+$("#hd").classList.remove("open");window.scrollTo(0,0)}
+window.addEventListener("hashchange",render);
+$("#mn").onclick=function(){$("#hd").classList.toggle("open")};
+$("#gs").onclick=function(){setTimeout(function(){var i=$("#view input");if(i)i.focus()},50)};
+render();
+</script>
+</body>
+</html>
