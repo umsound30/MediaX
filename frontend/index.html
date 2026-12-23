@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>MediaXT</title>
+<title>Vaeo</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -100,7 +100,7 @@ header.open .nav{display:flex}.nav a.l{padding:14px 0;border-bottom:1px solid va
 </head>
 <body>
 <header id="hd"><div class="wrap">
-<a class="brand-stack" href="#/"><span class="logo">MediaXT</span><span class="brand-byline">by Lumix Inc.</span></a>
+<a class="brand-stack" href="#/"><span class="logo">Vaeo</span><span class="brand-byline">by Lumix Inc.</span></a>
 <button class="menu" id="mn" aria-label="Menu">&#9776;</button>
 <div class="nav" id="nv">
 <a class="l" data-r="home" href="#/">Home</a><a class="l" data-r="youtube" href="#/youtube">YouTube</a><a class="l" data-r="instagram" href="#/instagram">Instagram</a><a class="l" data-r="audio" href="#/audio">Audio</a><a class="l" data-r="faq" href="#/faq">FAQ</a><a class="l" data-r="about" href="#/about">About</a>
@@ -109,24 +109,24 @@ header.open .nav{display:flex}.nav a.l{padding:14px 0;border-bottom:1px solid va
 <main id="view"></main>
 <footer><div class="wrap">
 <div class="fg">
-<div><h4 style="font-size:18px">MediaXT</h4><p class="brand-byline">by Lumix Inc.</p><p>A straightforward media utility for supported YouTube and Instagram URLs.</p></div>
+<div><h4 style="font-size:18px">Vaeo</h4><p class="brand-byline">by Lumix Inc.</p><p>A straightforward media utility for supported YouTube and Instagram URLs.</p></div>
 <div><h4>Media</h4><a href="#/youtube">YouTube</a><a href="#/instagram">Instagram</a><a href="#/audio">Audio</a></div>
 <div><h4>Company</h4><a href="#/about">About</a><a href="#/faq">FAQ</a><a href="contact.html">Contact</a></div>
 <div><h4>Legal</h4><a href="privacy.html">Privacy</a><a href="terms.html">Terms</a><a href="copyright.html">Copyright</a></div>
 </div>
-<p class="cp">&copy; 2026 MediaXT &middot; Not affiliated with YouTube or Instagram.</p>
+<p class="cp">&copy; 2026 Vaeo &middot; Not affiliated with YouTube or Instagram.</p>
 </div></footer>
 <script>
 // Live mode is detected automatically: the page calls GET /api/health on its own origin.
 // If the backend answers, real requests are used; otherwise the page runs in demo mode.
 var LOCAL=location.protocol==="file:"||/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-// Opened from a file or another local dev server (e.g. :5500)? Talk to the MediaXT server on :3000.
+// Opened from a file or another local dev server (e.g. :5500)? Talk to the Vaeo server on :3000.
 var API_BASE=(location.hostname.endsWith(".vercel.app")||location.hostname.endsWith(".pages.dev"))?"https://mediax-l89g.onrender.com":(location.protocol==="file:"||(LOCAL&&location.port!=="10000"))?"http://localhost:10000":"",LIVE=false,CONFIGURED=false;
 var READY=fetch(API_BASE+"/api/health").then(async function(r){if(r.ok){LIVE=true;var h=await r.json();CONFIGURED=!!h.configured}}).catch(function(){});
 var $=function(s,r){return(r||document).querySelector(s)};
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
 var HOST={youtube:/^(www\.|m\.|music\.)?(youtube\.com|youtu\.be)$/i,instagram:/^(www\.)?instagram\.com$/i};
-var ERR={offline:["Server unreachable","Start the MediaXT server (npm start in the server folder), then open http://localhost:3000."],invalid:["Invalid URL","Please enter a valid YouTube or Instagram URL."],unsupported:["Unsupported URL","This URL isn't currently supported by MediaXT."],private:["Private content","This media isn't publicly accessible."],failed:["Processing failed","We couldn't process this URL. Please verify the URL and try again."],server:["Server error","MediaXT is temporarily unable to process this request. Please try again later."],rate:["Rate limit","Too many requests were made in a short period. Please wait and try again."]};
+var ERR={offline:["Server unreachable","Start the Vaeo server (npm start in the server folder), then open http://localhost:3000."],invalid:["Invalid URL","Please enter a valid YouTube or Instagram URL."],unsupported:["Unsupported URL","This URL isn't currently supported by Vaeo."],private:["Private content","This media isn't publicly accessible."],failed:["Processing failed","We couldn't process this URL. Please verify the URL and try again."],server:["Server error","Vaeo is temporarily unable to process this request. Please try again later."],rate:["Rate limit","Too many requests were made in a short period. Please wait and try again."]};
 function kind(v){var u;try{u=new URL(v)}catch(e){return"invalid"}
 if(!/^https?:$/.test(u.protocol))return"invalid";
 return HOST.youtube.test(u.hostname)?"youtube":HOST.instagram.test(u.hostname)?"instagram":"unsupported"}
@@ -186,12 +186,12 @@ try{show(await info(v,mode),v)}catch(e){fail(e.code||"failed")}
 go.disabled=false};
 return root}
 
-var FQ=[["What is MediaXT?","MediaXT is a media utility that processes supported YouTube and Instagram URLs and provides available media formats."],
-["Does MediaXT support video and audio?","Yes. Where supported, MediaXT can provide available video and audio formats."],
-["Do I need an account?","No. MediaXT doesn't require an account."],
+var FQ=[["What is Vaeo?","Vaeo is a media utility that processes supported YouTube and Instagram URLs and provides available media formats."],
+["Does Vaeo support video and audio?","Yes. Where supported, Vaeo can provide available video and audio formats."],
+["Do I need an account?","No. Vaeo doesn't require an account."],
 ["Why isn't my URL working?","The URL may be unsupported, unavailable, private, restricted, expired, or otherwise inaccessible."],
 ["Can I download copyrighted content?","Users should only download content they have permission to save or use and should comply with applicable platform terms and copyright law."],
-["Does MediaXT store downloaded files?","Files are processed temporarily to deliver your download. [Replace with your backend's actual retention behavior.]"]];
+["Does Vaeo store downloaded files?","Files are processed temporarily to deliver your download. [Replace with your backend's actual retention behavior.]"]];
 function faq(list){var w=el("div","acc");
 (list==="all"?[0,1,2,3,4,5]:list.split(",")).forEach(function(i){var it=FQ[i],c=el("div","ac"),b=el("button","q",it[0]),a=el("div","a"),d=el("div");
 b.type="button";b.setAttribute("aria-expanded","false");d.appendChild(el("p","",it[1]));a.appendChild(d);c.appendChild(b);c.appendChild(a);
@@ -210,15 +210,15 @@ c.appendChild(el("span","tag",live?"Live":"Coming soon"));c.appendChild(el("h3",
 function steps(a){return'<ol class="steps">'+a.map(function(s,i){return'<li class="box"><span class="n">0'+(i+1)+'</span><h3>'+s+'</h3></li>'}).join("")+'</ol>'}
 var HOW='<section class="alt"><div class="wrap"><h2>How it works</h2>'+steps(["Paste URL","Process media","Select format","Save available media"])+'</div></section>';
 var P={
-home:["MediaXT — Download media. Simply.",'<div class="wrap hero"><h1>Download media. Simply.</h1><p class="s">MediaXT provides a straightforward way to process supported YouTube and Instagram media links and save available video or audio formats.</p><div data-dl="any"></div><p class="src">Supported sources: YouTube · Instagram</p></div>'+
+home:["Vaeo — Download media. Simply.",'<div class="wrap hero"><h1>Download media. Simply.</h1><p class="s">Vaeo provides a straightforward way to process supported YouTube and Instagram media links and save available video or audio formats.</p><div data-dl="any"></div><p class="src">Supported sources: YouTube · Instagram</p></div>'+
 '<section class="alt"><div class="wrap"><h2>How it works</h2><div class="grid"><div class="box"><span class="n">01</span><h3>Paste URL</h3><p>Copy a public link and paste it above.</p></div><div class="box"><span class="n">02</span><h3>Process URL</h3><p>We retrieve the available media information.</p></div><div class="box"><span class="n">03</span><h3>Select format</h3><p>Choose a video or audio format and save it.</p></div></div></div></section>'+
 '<section><div class="wrap"><h2>Built for simplicity</h2><p class="txt">Clear interface · Fast processing · Straightforward results</p></div></section>'+
 '<section class="alt"><div class="wrap"><h2>More projects</h2><p class="txt" style="margin-bottom:32px">Other things we are building.</p><div data-sites></div></div></section><section><div class="wrap"><h2>FAQ</h2><div data-faq="0,3,4,5"></div></div></section>'],
-youtube:["YouTube Media Downloader — MediaXT",'<div class="wrap ph"><h1>YouTube Media Downloader</h1><p class="s">Process supported YouTube URLs and select an available video or audio format.</p><div data-dl="youtube"></div></div><section class="alt"><div class="wrap"><h2>Supported media</h2><ul class="ul"><li>Video</li><li>Audio</li><li>Available resolutions</li><li>Available audio qualities</li></ul></div></section>'+HOW],
-instagram:["Instagram Media Downloader — MediaXT",'<div class="wrap ph"><h1>Instagram Media Downloader</h1><p class="s">Process supported Instagram media URLs and save available media formats where permitted.</p><div data-dl="instagram"></div></div><section class="alt"><div class="wrap"><h2>Supported content</h2><ul class="ul"><li>Public posts</li><li>Public reels</li><li>Public videos</li><li>Available audio</li></ul><p class="txt" style="margin:24px auto 0;font-size:15px">Not every Instagram URL can be processed. Availability depends on the content and its privacy settings.</p></div></section>'+HOW],
-audio:["Audio Downloader — MediaXT",'<div class="wrap ph"><h1>Audio Downloader</h1><p class="s">Extract available audio from supported YouTube links.</p><div data-dl="audio"></div></div>'],
-faq:["FAQ — MediaXT",'<div class="wrap ph"><h1>Frequently asked questions</h1><p class="s">Answers to common questions about MediaXT.</p><div data-faq="all"></div></div>'],
-about:["About — MediaXT",'<div class="wrap ph"><h1>About MediaXT</h1><p class="txt">MediaXT is a straightforward media utility built to make supported media processing simple and accessible. Our goal is to provide a clean interface without unnecessary complexity.</p><h2>Our principles</h2><div class="grid" style="text-align:left"><div class="box"><h3>Simple</h3><p>Clear controls and an easy-to-understand workflow.</p></div><div class="box"><h3>Reliable</h3><p>Straightforward processing and clear error messages.</p></div><div class="box"><h3>Responsible</h3><p>Designed with platform rules, copyright, and user privacy in mind.</p></div></div></div>']};
+youtube:["YouTube Media Downloader — Vaeo",'<div class="wrap ph"><h1>YouTube Media Downloader</h1><p class="s">Process supported YouTube URLs and select an available video or audio format.</p><div data-dl="youtube"></div></div><section class="alt"><div class="wrap"><h2>Supported media</h2><ul class="ul"><li>Video</li><li>Audio</li><li>Available resolutions</li><li>Available audio qualities</li></ul></div></section>'+HOW],
+instagram:["Instagram Media Downloader — Vaeo",'<div class="wrap ph"><h1>Instagram Media Downloader</h1><p class="s">Process supported Instagram media URLs and save available media formats where permitted.</p><div data-dl="instagram"></div></div><section class="alt"><div class="wrap"><h2>Supported content</h2><ul class="ul"><li>Public posts</li><li>Public reels</li><li>Public videos</li><li>Available audio</li></ul><p class="txt" style="margin:24px auto 0;font-size:15px">Not every Instagram URL can be processed. Availability depends on the content and its privacy settings.</p></div></section>'+HOW],
+audio:["Audio Downloader — Vaeo",'<div class="wrap ph"><h1>Audio Downloader</h1><p class="s">Extract available audio from supported YouTube links.</p><div data-dl="audio"></div></div>'],
+faq:["FAQ — Vaeo",'<div class="wrap ph"><h1>Frequently asked questions</h1><p class="s">Answers to common questions about Vaeo.</p><div data-faq="all"></div></div>'],
+about:["About — Vaeo",'<div class="wrap ph"><h1>About Vaeo</h1><p class="txt">Vaeo is a straightforward media utility built to make supported media processing simple and accessible. Our goal is to provide a clean interface without unnecessary complexity.</p><h2>Our principles</h2><div class="grid" style="text-align:left"><div class="box"><h3>Simple</h3><p>Clear controls and an easy-to-understand workflow.</p></div><div class="box"><h3>Reliable</h3><p>Straightforward processing and clear error messages.</p></div><div class="box"><h3>Responsible</h3><p>Designed with platform rules, copyright, and user privacy in mind.</p></div></div></div>']};
 function render(){
 var r=location.hash.replace(/^#\/?/,"")||"home";if(!P[r])r="home";
 document.title=P[r][0];var v=$("#view");v.innerHTML='<div class="page">'+P[r][1]+'</div>';
