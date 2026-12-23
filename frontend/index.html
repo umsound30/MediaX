@@ -121,7 +121,7 @@ header.open .nav{display:flex}.nav a.l{padding:14px 0;border-bottom:1px solid va
 // If the backend answers, real requests are used; otherwise the page runs in demo mode.
 var LOCAL=location.protocol==="file:"||/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 // Opened from a file or another local dev server (e.g. :5500)? Talk to the MediaX server on :3000.
-var API_BASE=(location.protocol==="file:"||(LOCAL&&location.port!=="3000"))?"http://localhost:3000":"",LIVE=false,CONFIGURED=false;
+var API_BASE=location.hostname.endsWith(".pages.dev")?"https://mediax-l89g.onrender.com":(location.protocol==="file:"||(LOCAL&&location.port!=="3000"))?"http://localhost:3000":"",LIVE=false,CONFIGURED=false;
 var READY=fetch(API_BASE+"/api/health").then(async function(r){if(r.ok){LIVE=true;var h=await r.json();CONFIGURED=!!h.configured}}).catch(function(){});
 var $=function(s,r){return(r||document).querySelector(s)};
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
