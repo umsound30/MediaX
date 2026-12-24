@@ -23,6 +23,16 @@ setInterval(()=>{for(const[k,v]of files)if(v.exp<Date.now()){files.delete(k);rem
 function parse(body){if(body?.authorized!==true)throw new ApiError(403,"permission");const c=classify(body?.url);if(!c)throw new ApiError(400,"invalid");if(c.source==="unsupported")throw new ApiError(422,"unsupported");return c}
 const upload=multer({dest:os.tmpdir(),limits:{fileSize:300*1024*1024,files:1},fileFilter:(_q,file,cb)=>cb(null,/^(video|audio)\//i.test(file.mimetype))});
 app.get("/api/health",(_q,r)=>r.json({ok:true,configured:true,provider:"authorized-file-converter",formats:true}));
+app.post("/api/youtube/metadata",limit(10),wrap(async(q,r)=>{
+  const c=classify(q.body?.url);
+  if(!c||c.source!=="youtube")throw new ApiError(400,"invalid");
+  let response;
+  try{response=await fetch("https://www.youtube.com/oembed?url="+encodeURIComponent(c.url)+"&format=json",{signal:AbortSignal.timeout(8000)});}
+  catch{throw new ApiError(502,"metadata");}
+  if(!response.ok)throw new ApiError(404,"metadata");
+  const data=await response.json();
+  r.json({title:String(data.title||"").slice(0,180),author:String(data.author_name||"").slice(0,100),thumbnail:data.thumbnail_url||"",provider:"YouTube oEmbed"});
+}));
 app.post("/api/media/info",wrap(async(q,r)=>{const c=parse(q.body),audio=q.body.mode==="audio";if(c.source==="youtube")throw new ApiError(422,"youtube_import");if(audio)throw new ApiError(422,"unsupported");r.json(await mediaInfo(c.url,audio))}));
 app.post("/api/media/download",wrap(async(q,r)=>{const c=parse(q.body);if(c.source==="youtube")throw new ApiError(422,"youtube_import");const f=await mediaDownload(c.url,String(q.body.format||"")),token=crypto.randomBytes(20).toString("hex");files.set(token,{...f,exp:Date.now()+600000});r.json({downloadUrl:"/api/media/file/"+token,filename:f.filename})}));
 app.post("/api/youtube/convert",limit(2),(q,r,next)=>upload.single("media")(q,r,error=>{
