@@ -28,10 +28,10 @@ function execute(args,timeout=600000){
 }
 
 export async function convertUploadedMedia(file,format){
-  if(!file?.path||!file.size)throw new ApiError(400,"invalid");
+  if(!file?.path||!file.size){if(file?.path)await fs.promises.rm(file.path,{force:true});throw new ApiError(400,"invalid");}
   const ext=String(format||"").toLowerCase();
   const isAudio=AUDIO.has(ext);
-  if(!isAudio&&!VIDEO.has(ext))throw new ApiError(400,"invalid");
+  if(!isAudio&&!VIDEO.has(ext)){await fs.promises.rm(file.path,{force:true});throw new ApiError(400,"invalid");}
   const dir=await fs.promises.mkdtemp(path.join(os.tmpdir(),"vaeo-import-"));
   const output=path.join(dir,"converted."+ext);
   try{
