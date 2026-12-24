@@ -29,7 +29,7 @@ app.post("/api/youtube/convert",limit(2),(q,r,next)=>upload.single("media")(q,r,
   if(error){if(q.file?.path)fs.promises.rm(q.file.path,{force:true});return r.status(error.code==="LIMIT_FILE_SIZE"?413:400).json({error:error.code==="LIMIT_FILE_SIZE"?"file_too_large":"invalid"})}
   next();
 }),wrap(async(q,r)=>{
-  if(q.body?.authorized!=="true")throw new ApiError(403,"permission");
+  if(q.body?.authorized!=="true"){if(q.file?.path)await fs.promises.rm(q.file.path,{force:true});throw new ApiError(403,"permission");}
   if(!q.file)throw new ApiError(400,"invalid");
   const format=String(q.body.format||"");
   const converted=await convertUploadedMedia(q.file,format);
