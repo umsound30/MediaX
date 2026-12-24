@@ -44,12 +44,15 @@ function runYtDlp(args,timeout=90000,maxOutput=12_000_000){
       const diagnostic=stderr.slice(-2400).replace(/https?:\/\/[^\s]+/g,"[url]");
       console.warn("[yt-dlp YouTube diagnostic]",JSON.stringify({
         category:/\b(private video|this video is private|video is private|private account)\b/.test(message)?"private":
+          /sign in to confirm (?:you are|you're|you’re) not a bot|confirm (?:you are|you're|you’re) not a bot|not a bot|unusual traffic|automated queries|verification required/.test(message)?"verification":
           /members.only|sign in|login required|log in to|authentication required|age.restricted|confirm your age/.test(message)?"restricted":"other",
         exitCode:code,
         stderr:diagnostic
       }));
       if(/\b(private video|this video is private|video is private|private account)\b/.test(message))
         return finish(new ApiError(403,"private"));
+      if(/sign in to confirm (?:you are|you're|you’re) not a bot|confirm (?:you are|you're|you’re) not a bot|not a bot|unusual traffic|automated queries|verification required/.test(message))
+        return finish(new ApiError(503,"youtube_verification"));
       if(/members.only|sign in|login required|log in to|authentication required|age.restricted|confirm your age/.test(message))
         return finish(new ApiError(403,"restricted"));
       if(/unsupported url/.test(message))return finish(new ApiError(422,"unsupported"));
