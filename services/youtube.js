@@ -7,7 +7,17 @@ import {pipeline} from "node:stream/promises";
 import {ApiError,safeName,isMediaUrl} from "../utils/validate.js";
 
 const API="https://api.apify.com/v2";
-const ACTOR="streamers~youtube-video-downloader";
+const DEFAULT_ACTOR="streamers~youtube-video-downloader";
+const QUALITY_OPTIONS=new Set(["144p","240p","360p","480p","720p","1080p","1440p","2160p"]);
+function actorId(){
+  const value=(process.env.YT_ACTOR||DEFAULT_ACTOR).trim();
+  if(!/^[a-zA-Z0-9_~-]+$/.test(value))throw new ApiError(503,"setup");
+  return value;
+}
+function preferredQuality(){
+  const value=(process.env.YT_PREFERRED_QUALITY||"1080p").trim();
+  return QUALITY_OPTIONS.has(value)?value:"1080p";
+}
 const MAX_BYTES=1_500_000_000;
 const CACHE_TTL=8*60*1000;
 const JOB_TTL=12*60*1000;
@@ -69,17 +79,17 @@ export async function startYoutubeInfo(url,audioOnly=false){
   const input={
     videos:[{url}],
     storeInKVStore:true,
-    preferredQuality:"1080p",
+    preferredQuality:preferredQuality(),
     preferredFormat:"mp4",
     filenameTemplateParts:["title"]
   };
-  const run=await fetchJson(apiUrl("/acts/"+ACTOR+"/runs?timeout=300"),{
+  const run=await fetchJson(apiUrl("/acts/"+encodeURIComponent(actorId())+"/runs?timeout=300"),{
     method:"POST",
     headers:{"Content-Type":"application/json"},
     body:JSON.stringify(input)
   },12000);
   const runData=run.data||run;
-  if(!runData.id)throw new ApiError(502,"youtube_import");
+  if(!runData.id)throw new ApiError(502,"youtube_import");\n  console.info("[apify] started YouTube actor run",runData.id,"using",actorId());
   const jobId=crypto.randomUUID();
   jobs.set(jobId,{id:jobId,runId:runData.id,url,audioOnly,created:Date.now(),lastPoll:0,polling:null,status:"RUNNING"});
   active.set(url,jobId);
