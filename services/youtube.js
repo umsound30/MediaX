@@ -46,6 +46,11 @@ function run(args,timeout=36000) {
     });
     child.stderr.on("data",chunk=>{
       stderr=(stderr+chunk.toString()).slice(-16000);
+      if(/http error (?:403|429)|too many requests|forbidden/i.test(stderr)) {
+        console.warn("[youtube] Source temporarily rejected this request (403/429).");
+        child.kill("SIGKILL");
+        finish(new ApiError(503,"youtube_import"));
+      }
     });
     child.on("error",()=>finish(new ApiError(503,"setup")));
     child.on("close",code=>{
