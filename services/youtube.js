@@ -73,7 +73,7 @@ export async function startYoutubeInfo(url,audioOnly=false){
     preferredFormat:"mp4",
     filenameTemplateParts:["title"]
   };
-  const run=await fetchJson(apiUrl("/acts/"+ACTOR+"/runs"),{
+  const run=await fetchJson(apiUrl("/acts/"+ACTOR+"/runs?timeout=300"),{
     method:"POST",
     headers:{"Content-Type":"application/json"},
     body:JSON.stringify(input)
@@ -108,6 +108,14 @@ export async function getYoutubeInfoJob(jobId){
     }
     if(["FAILED","ABORTED","TIMED-OUT"].includes(job.status)){
       active.delete(job.url);
+      // Keep the failure reason in Render logs so actor-side errors are diagnosable.
+      try{
+        const log=await fetch(apiUrl("/logs/"+encodeURIComponent(job.runId)),{headers:{Accept:"text/plain"},signal:AbortSignal.timeout(8000)});
+        const detail=log.ok?(await log.text()).slice(-2500):"Actor log unavailable (HTTP "+log.status+")";
+        console.error("[apify] run "+job.runId+" ended "+job.status+": "+detail);
+      }catch(error){
+        console.error("[apify] run "+job.runId+" ended "+job.status+"; log fetch failed: "+error.message);
+      }
       throw new ApiError(422,"youtube_import");
     }
     return {status:"processing",jobId};
