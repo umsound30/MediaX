@@ -89,7 +89,8 @@ export async function startYoutubeInfo(url,audioOnly=false){
     body:JSON.stringify(input)
   },12000);
   const runData=run.data||run;
-  if(!runData.id)throw new ApiError(502,"youtube_import");\n  console.info("[apify] started YouTube actor run",runData.id,"using",actorId());
+  if(!runData.id)throw new ApiError(502,"youtube_import");
+  console.info("[apify] started YouTube actor run",runData.id,"using",actorId());
   const jobId=crypto.randomUUID();
   jobs.set(jobId,{id:jobId,runId:runData.id,url,audioOnly,created:Date.now(),lastPoll:0,polling:null,status:"RUNNING"});
   active.set(url,jobId);
