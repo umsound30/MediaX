@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {ApiError,safeName} from "../utils/validate.js";
+import {getYoutubeInfo,downloadYoutube} from "./youtube.js";
 
 const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
 const BIN=path.join(ROOT,"bin");
@@ -52,127 +53,6 @@ function run(args,timeout=90000) {
       finish(new ApiError(502,"failed"));
     });
   });
-}
-
-/*
- * YouTube-only pipeline.
- * Do not cycle through every YouTube client: Render currently receives
- * upstream 403/429 responses and the old fallback chain caused ~120s waits.
- * Two bounded, explicit client attempts keep metadata requests responsive.
- */
-function runYoutubeOnce(args,timeout) {
-  return new Promise((resolve,reject)=>{
-    const child=spawn(YTDLP,[
-      "--ffmpeg-location",FFMPEG_DIR,
-      "--js-runtimes","node",
-      "--remote-components","ejs:npm",
-      "--no-playlist",
-      "--verbose",
-      "--socket-timeout","8",
-      "--retries","1",
-      "--extractor-retries","1",
-      ...args
-    ],{stdio:["ignore","pipe","pipe"]});
-    let stdout="",stderr="",settled=false;
-    const finish=(error,value)=>{
-      if(settled)return;
-      settled=true;
-      clearTimeout(timer);
-      error?reject(error):resolve(value);
-    };
-    const timer=setTimeout(()=>{
-      console.error("[youtube] Attempt timed out; yt-dlp diagnostics:",stderr.slice(-5000));
-      child.kill("SIGKILL");
-      finish(new ApiError(504,"failed"));
-    },timeout);
-    child.stdout.on("data",chunk=>{
-      stdout+=chunk;
-      if(stdout.length>20_000_000){
-        child.kill("SIGKILL");
-        finish(new ApiError(502,"failed"));
-      }
-    });
-    child.stderr.on("data",chunk=>{
-      stderr=(stderr+chunk.toString()).slice(-16000);
-    });
-    child.on("error",()=>finish(new ApiError(503,"setup")));
-    child.on("close",code=>{
-      if(code===0)return finish(null,stdout.trim());
-      const message=stderr.toLowerCase();
-      if(/\b(private video|this video is private|video is private)\b/.test(message))
-        return finish(new ApiError(403,"private"));
-      if(/members.only|sign in|login required|log in to|authentication required|age.restricted/.test(message))
-        return finish(new ApiError(403,"restricted"));
-      if(/unsupported url/.test(message))
-        return finish(new ApiError(422,"unsupported"));
-      if(/http error 429|too many requests|http error 403|forbidden/.test(message))
-        console.warn("[youtube] YouTube upstream rejected the request (403/429).");
-      else
-        console.error("[youtube] Extraction failed; yt-dlp diagnostics:",stderr.slice(-5000));
-      finish(new ApiError(502,"failed"));
-    });
-  });
-}
-
-async function runYoutube(args,{timeout=36000}={}) {
-  /*
-   * YouTube-only client fallback sequence.
-   * Start with yt-dlp's current default client selection, then try clients
-   * that can expose a player response on different network environments.
-   * Keep attempts bounded so the API does not sit open indefinitely.
-   */
-  const clients=[
-    ["default",[]],
-    ["tv_embedded",["--extractor-args","youtube:player_client=tv_embedded"]],
-    ["mweb",["--extractor-args","youtube:player_client=mweb"]],
-    ["ios",["--extractor-args","youtube:player_client=ios"]]
-  ];
-  let lastError;
-  const perAttempt=Math.max(7000,Math.floor(timeout/clients.length));
-  for(const [name,clientArgs] of clients) {
-    try {
-      return await runYoutubeOnce([...clientArgs,...args],perAttempt);
-    } catch(error) {
-      if(!(error instanceof ApiError)||![502,504].includes(error.status))throw error;
-      lastError=error;
-      console.warn("[youtube] Client attempt failed:",name);
-    }
-  }
-  throw lastError||new ApiError(502,"failed");
-}
-
-function makeYoutubeFormats(data,audioOnly) {
-  const raw=Array.isArray(data.formats)?data.formats:[];
-  const heights=[...new Set(raw
-    .filter(item=>item.vcodec&&item.vcodec!=="none"&&Number(item.height)>0)
-    .map(item=>Number(item.height)))]
-    .sort((a,b)=>b-a);
-  const hasAudio=raw.some(item=>item.acodec&&item.acodec!=="none");
-  const formats=[];
-  if(!audioOnly) {
-    for(const height of heights) {
-      for(const container of VIDEO) {
-        formats.push({
-          id:"v"+height+"_"+container,
-          type:"video",
-          quality:height,
-          container:container.toUpperCase(),
-          label:height+"p"
-        });
-      }
-    }
-  }
-  if(hasAudio||heights.length) {
-    for(const container of AUDIO) {
-      formats.push({
-        id:"a_"+container,
-        type:"audio",
-        container:container.toUpperCase(),
-        label:container.toUpperCase()+" audio"
-      });
-    }
-  }
-  return formats;
 }
 
 function makeInstagramFormats(data,audioOnly) {
