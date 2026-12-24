@@ -181,7 +181,7 @@ var v=inp.value.trim(),k=kind(v);
 if(!permit.checked)return fail("permission");
 if(k==="invalid")return fail("invalid");
 if(k==="unsupported"||((mode==="youtube"||mode==="instagram")&&k!==mode)||(mode==="audio"&&k!=="youtube"))return fail("unsupported");
-go.disabled=true;msg("","Processing URL","We're retrieving the available media information...",1);
+go.disabled=true;go.classList.add("processing");msg("","Processing URL","We're retrieving the available media information...",1);
 try{show(await info(v,mode),v)}catch(e){fail(e.code||"failed")}
 go.disabled=false;go.classList.remove("processing")};
 return root}
