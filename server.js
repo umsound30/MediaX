@@ -4,102 +4,24 @@ import helmet from "helmet";
 import cors from "cors";
 import rateLimit from "express-rate-limit";
 import crypto from "node:crypto";
+import fs from "node:fs";
 import path from "node:path";
-import { Readable } from "node:stream";
-import { fileURLToPath } from "node:url";
-import { ApiError, classify, isMediaUrl } from "./utils/validate.js";
-import { ytInfo, ytDownload } from "./services/youtube.js";
-import { igInfo, igDownload } from "./services/instagram.js";
-
-if (!process.env.APIFY_TOKEN) console.warn("APIFY_TOKEN is not configured. The site will load, but processing is disabled.");
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const app = express();
-const origins = (process.env.ALLOWED_ORIGINS || "").split(",").map((s) => s.trim()).filter(Boolean);
-
-app.set("trust proxy", 1);
-app.disable("x-powered-by");
-app.use(helmet({
-  contentSecurityPolicy: { directives: {
-    "default-src": ["'self'"],
-    "script-src": ["'self'", "'unsafe-inline'"],
-    "style-src": ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
-    "font-src": ["https://fonts.gstatic.com"],
-    "img-src": ["'self'", "data:", "https:"],
-    "connect-src": ["'self'"],
-    "upgrade-insecure-requests": null,
-  } },
-}));
-app.use(cors({ origin: (o, cb) => cb(null, !o || origins.includes(o)) }));
-app.use(express.json({ limit: "2kb" }));
-
-const limit = (n) => rateLimit({ windowMs: 60_000, limit: n, standardHeaders: true, legacyHeaders: false,
-  handler: (_req, res) => res.status(429).json({ error: "rate" }) });
-app.use("/api/media", limit(30));
-app.use("/api/media/download", limit(6)); // provider calls cost money
-
-const wrap = (fn) => (req, res, next) => fn(req, res).catch(next);
-const files = new Map(); // token -> {url, filename, exp}
-setInterval(() => { for (const [k, v] of files) if (v.exp < Date.now()) files.delete(k); }, 60_000).unref();
-
-function parse(body) {
-  if (body?.authorized !== true) throw new ApiError(403, "permission");
-  const c = classify(body?.url);
-  if (!c) throw new ApiError(400, "invalid");
-  if (c.source === "unsupported") throw new ApiError(422, "unsupported");
-  return c;
-}
-
-app.get("/api/health", (_req, res) => res.json({ ok: true, configured: Boolean(process.env.APIFY_TOKEN) }));
-
-app.post("/api/media/info", wrap(async (req, res) => {
-  const c = parse(req.body);
-  const audioOnly = req.body.mode === "audio";
-  if (audioOnly && c.source !== "youtube") throw new ApiError(422, "unsupported");
-  res.json(c.source === "youtube" ? await ytInfo(c.url, audioOnly) : await igInfo(c.url));
-}));
-
-app.post("/api/media/download", wrap(async (req, res) => {
-  const c = parse(req.body);
-  const format = String(req.body.format || "");
-  const out = c.source === "youtube" ? await ytDownload(c.url, format) : await igDownload(c.url);
-  const token = crypto.randomBytes(16).toString("hex");
-  files.set(token, { url: out.url, filename: out.filename, exp: Date.now() + 10 * 60_000 });
-  res.json({ downloadUrl: `/api/media/file/${token}`, filename: out.filename });
-}));
-
-// Streams the provider file to the browser so the filename and download behaviour are consistent.
-app.get("/api/media/file/:token", wrap(async (req, res) => {
-  const f = files.get(req.params.token);
-  if (!f || f.exp < Date.now() || !isMediaUrl(f.url)) throw new ApiError(404, "failed");
-  const ac = new AbortController();
-  res.on("close", () => ac.abort());
-  let target = f.url, up;
-  for (let hop = 0; hop < 4; hop++) {
-    if (!isMediaUrl(target)) throw new ApiError(502, "failed");
-    up = await fetch(target, { signal: ac.signal, redirect: "manual" });
-    if (![301, 302, 303, 307, 308].includes(up.status)) break;
-    const location = up.headers.get("location");
-    if (!location) throw new ApiError(502, "failed");
-    target = new URL(location, target).toString();
-  }
-  if (!up || !up.ok || !up.body || !isMediaUrl(up.url || target)) throw new ApiError(502, "failed");
-  res.setHeader("Content-Type", up.headers.get("content-type") || "application/octet-stream");
-  const len = up.headers.get("content-length");
-  if (len) res.setHeader("Content-Length", len);
-  res.setHeader("Content-Disposition", `attachment; filename="${f.filename.replace(/"/g, "")}"; filename*=UTF-8''${encodeURIComponent(f.filename)}`);
-  res.setHeader("Cache-Control", "no-store");
-  Readable.fromWeb(up.body).on("error", () => res.destroy()).pipe(res);
-}));
-
-app.use(express.static(path.join(__dirname, "frontend")));
-
-app.use((err, _req, res, _next) => {
-  if (res.headersSent) return res.destroy();
-  if (err instanceof ApiError) return res.status(err.status).json({ error: err.code });
-  console.error(err);
-  res.status(500).json({ error: "server" });
-});
-
-const port = Number(process.env.PORT) || 3000;
-app.listen(port, () => console.log(`MediaX running on http://localhost:${port}`));
+import {fileURLToPath} from "node:url";
+import {ApiError,classify} from "./utils/validate.js";
+import {mediaInfo,mediaDownload,removeMediaFile} from "./services/media.js";
+const __dirname=path.dirname(fileURLToPath(import.meta.url)),app=express(),origins=(process.env.ALLOWED_ORIGINS||"").split(",").map(s=>s.trim()).filter(Boolean);
+app.set("trust proxy",1);app.disable("x-powered-by");
+app.use(helmet({contentSecurityPolicy:{directives:{"default-src":["'self'"],"script-src":["'self'","'unsafe-inline'"],"style-src":["'self'","'unsafe-inline'","https://fonts.googleapis.com"],"font-src":["https://fonts.gstatic.com"],"img-src":["'self'","data:","https:"],"connect-src":["'self'","https://mediax-l89g.onrender.com"],"upgrade-insecure-requests":null}}}));
+app.use(cors({origin:(o,cb)=>cb(null,!o||origins.includes(o))}));app.use(express.json({limit:"2kb"}));
+const limit=n=>rateLimit({windowMs:60000,limit:n,standardHeaders:true,legacyHeaders:false,handler:(_q,r)=>r.status(429).json({error:"rate"})});
+app.use("/api/media",limit(20));app.use("/api/media/download",limit(3));
+const wrap=fn=>(q,r,n)=>Promise.resolve(fn(q,r)).catch(n),files=new Map();
+setInterval(()=>{for(const[k,v]of files)if(v.exp<Date.now()){files.delete(k);removeMediaFile(v.filepath)}},60000).unref();
+function parse(body){if(body?.authorized!==true)throw new ApiError(403,"permission");const c=classify(body?.url);if(!c)throw new ApiError(400,"invalid");if(c.source==="unsupported")throw new ApiError(422,"unsupported");return c}
+app.get("/api/health",(_q,r)=>r.json({ok:true,configured:true,provider:"yt-dlp",formats:true}));
+app.post("/api/media/info",wrap(async(q,r)=>{const c=parse(q.body),audio=q.body.mode==="audio";if(audio&&c.source!=="youtube")throw new ApiError(422,"unsupported");r.json(await mediaInfo(c.url,audio))}));
+app.post("/api/media/download",wrap(async(q,r)=>{const c=parse(q.body),f=await mediaDownload(c.url,String(q.body.format||"")),token=crypto.randomBytes(20).toString("hex");files.set(token,{...f,exp:Date.now()+600000});r.json({downloadUrl:"/api/media/file/"+token,filename:f.filename})}));
+app.get("/api/media/file/:token",wrap(async(q,r)=>{const f=files.get(q.params.token);if(!f||f.exp<Date.now())throw new ApiError(404,"failed");files.delete(q.params.token);const s=fs.createReadStream(f.filepath);s.on("error",()=>r.destroy());s.on("close",()=>removeMediaFile(f.filepath));r.setHeader("Content-Type","application/octet-stream");r.setHeader("Content-Length",String((await fs.promises.stat(f.filepath)).size));r.setHeader("Content-Disposition",`attachment; filename="${f.filename.replace(/"/g,"")}"; filename*=UTF-8''${encodeURIComponent(f.filename)}`);r.setHeader("Cache-Control","no-store");s.pipe(r)}));
+app.use(express.static(path.join(__dirname,"frontend")));
+app.use((e,_q,r,_n)=>{if(r.headersSent)return r.destroy();if(e instanceof ApiError)return r.status(e.status).json({error:e.code});console.error(e);r.status(500).json({error:"server"})});
+const port=Number(process.env.PORT)||3000;app.listen(port,()=>console.log("Vaeo media server listening on "+port));
