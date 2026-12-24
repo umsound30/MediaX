@@ -67,7 +67,7 @@ function runYoutubeOnce(args,timeout) {
       "--js-runtimes","node",
       "--remote-components","ejs:npm",
       "--no-playlist",
-      "--no-warnings",
+      "--verbose",
       "--socket-timeout","8",
       "--retries","1",
       "--extractor-retries","1",
@@ -81,6 +81,7 @@ function runYoutubeOnce(args,timeout) {
       error?reject(error):resolve(value);
     };
     const timer=setTimeout(()=>{
+      console.error("[youtube] Attempt timed out; yt-dlp diagnostics:",stderr.slice(-5000));
       child.kill("SIGKILL");
       finish(new ApiError(504,"failed"));
     },timeout);
@@ -107,7 +108,7 @@ function runYoutubeOnce(args,timeout) {
       if(/http error 429|too many requests|http error 403|forbidden/.test(message))
         console.warn("[youtube] YouTube upstream rejected the request (403/429).");
       else
-        console.error("[youtube] Extraction failed:",stderr.slice(-1200));
+        console.error("[youtube] Extraction failed; yt-dlp diagnostics:",stderr.slice(-5000));
       finish(new ApiError(502,"failed"));
     });
   });
