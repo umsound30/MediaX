@@ -160,11 +160,10 @@ if(d.thumbnail){var im=el("img");im.referrerPolicy="no-referrer";im.alt="";im.on
 tx.appendChild(el("h3","",d.title));tx.appendChild(el("p","",d.source==="instagram"?"Instagram":"YouTube"));if(d.duration)tx.appendChild(el("p","",dur(d.duration)));
 top.appendChild(th);top.appendChild(tx);r.appendChild(top);
 if(au){
-var af=d.formats.filter(function(f){return f.type==="audio"}),f=af[0];
-if(!f){out.appendChild(r);return fail("failed")}
-r.appendChild(el("h4","","Output"));
-[["Format",f.container],["Quality",f.label],["Duration",d.duration?dur(d.duration):"Not available"]].forEach(function(p){var k=el("div","kv");k.appendChild(el("span","",p[0]));k.appendChild(el("span","",p[1]));r.appendChild(k)});
-var b=el("button","btn full","Download Audio");b.type="button";b.onclick=function(){get(f,v)};r.appendChild(b)
+var af=d.formats.filter(function(f){return f.type==="audio"});
+if(!af.length){out.appendChild(r);return fail("failed")}
+r.appendChild(el("h4","","Audio formats"));
+af.forEach(function(f){var row=el("div","fr"),n=el("span","fn");n.appendChild(el("b","",f.container));n.appendChild(el("i","",f.label));row.appendChild(n);row.appendChild(el("span","sz",d.duration?dur(d.duration):""));var b=el("button","btn sm","Download");b.type="button";b.onclick=function(){get(f,v)};row.appendChild(b);r.appendChild(row)})
 }else{
 r.appendChild(el("h4","","Available formats"));
 ["video","audio"].forEach(function(t){var fs=d.formats.filter(function(f){return f.type===t});if(!fs.length)return;
