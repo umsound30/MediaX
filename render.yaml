@@ -3,15 +3,9 @@ services:
     name: mediax
     runtime: node
     plan: free
-    buildCommand: npm install
+    buildCommand: npm install && npm run setup:media
     startCommand: npm start
     healthCheckPath: /api/health
     envVars:
       - key: NODE_VERSION
-        value: 20.
-      - key: APIFY_TOKEN
-        sync: false
-      - key: YT_ACTOR
-        value: vidkraken/youtube-video-audio-downloader-reliable
-      - key: IG_ACTOR
-        value: apilabs/instagram-downloader
+        value: 20.11.1
