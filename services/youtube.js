@@ -17,7 +17,7 @@ function getCached(url) {
 }
 
 async function runActor(url) {
-  const token=process.env.APIFY_API_TOKEN;
+  const token=process.env.APIFY_TOKEN;
   if(!token)throw new ApiError(503,"setup");
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),210000);
