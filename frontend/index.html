@@ -27,7 +27,7 @@ header .wrap{display:flex;align-items:center;height:64px}
 .nav .gs{margin-left:auto}
 .menu{display:none;margin-left:auto;background:none;color:var(--text);height:40px;width:40px;padding:0;font-size:22px}
 .btn{display:inline-flex;align-items:center;justify-content:center;height:44px;padding:0 20px;border:0;border-radius:6px;background:var(--blue);color:#fff;font:inherit;font-size:15px;font-weight:600;cursor:pointer;text-decoration:none;white-space:nowrap}
-.btn:hover{background:var(--blue-h)}.btn:disabled{opacity:.6;cursor:not-allowed}
+.btn{transition:background .18s ease,transform .18s ease,box-shadow .18s ease}.btn:hover{background:var(--blue-h);transform:translateY(-2px);box-shadow:0 5px 14px rgba(37,99,235,.18)}.btn:active{transform:translateY(0) scale(.98)}.btn:disabled{opacity:.6;cursor:not-allowed;transform:none;box-shadow:none}.paste,select,.q,.box,.ac{transition:transform .2s ease,border-color .2s ease,background .2s ease,box-shadow .2s ease}.paste:hover{transform:translateY(-1px);border-color:var(--blue)}.reveal{opacity:0;transform:translateY(18px);transition:opacity .55s ease,transform .55s ease}.reveal.visible{opacity:1;transform:translateY(0)}.msg.processing{animation:process-in .35s ease both}.msg.processing .sp{animation:r .75s linear infinite,pulse 1.5s ease-in-out infinite}@keyframes process-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}@keyframes pulse{50%{box-shadow:0 0 0 5px rgba(37,99,235,.10)}}
 .btn.sm{height:36px;padding:0 16px;font-size:14px}
 :is(a,button,input,select,summary):focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .page{animation:in .25s ease-out}
@@ -144,7 +144,7 @@ root.innerHTML='<label class="lb" for="'+id+'">Media URL</label><div class="fiel
 '<label class="permission"><input class="permit" type="checkbox"> I own this content or have permission to save it, and my use complies with applicable law and platform terms.</label>'+
 '<div class="act"><button type="button" class="btn go">'+(au?"Process":"Process URL")+'</button></div><div class="out" aria-live="polite"></div>';
 var inp=$("input[type=url]",root),permit=$(".permit",root),out=$(".out",root),go=$(".go",root);
-function msg(c,t,x,sp){out.innerHTML="";var m=el("div","msg "+c);if(sp)m.appendChild(el("div","sp"));var d=el("div");d.appendChild(el("strong","",t));d.appendChild(el("p","",x));m.appendChild(d);out.appendChild(m)}
+function msg(c,t,x,sp){out.innerHTML="";var m=el("div","msg "+c+(sp?" processing":""));if(sp)m.appendChild(el("div","sp"));var d=el("div");d.appendChild(el("strong","",t));d.appendChild(el("p","",x));m.appendChild(d);out.appendChild(m)}
 function fail(c){msg("err",ERR[c][0],ERR[c][1])}
 function note(x){var n=$(".note",out);if(!n){n=el("p","note");out.appendChild(n)}n.textContent=x}
 async function get(f,v){
@@ -183,7 +183,7 @@ if(k==="invalid")return fail("invalid");
 if(k==="unsupported"||((mode==="youtube"||mode==="instagram")&&k!==mode)||(mode==="audio"&&k!=="youtube"))return fail("unsupported");
 go.disabled=true;msg("","Processing URL","We're retrieving the available media information...",1);
 try{show(await info(v,mode),v)}catch(e){fail(e.code||"failed")}
-go.disabled=false};
+go.disabled=false;go.classList.remove("processing")};
 return root}
 
 var FQ=[["What is Vaeo?","Vaeo is a media utility that processes supported YouTube and Instagram URLs and provides available media formats."],
@@ -226,8 +226,8 @@ v.querySelectorAll("[data-dl]").forEach(function(n){n.replaceWith(dl(n.dataset.d
 v.querySelectorAll("[data-sites]").forEach(function(n){n.replaceWith(sites())});
 v.querySelectorAll("[data-faq]").forEach(function(n){n.replaceWith(faq(n.dataset.faq))});
 document.querySelectorAll(".nav a.l").forEach(function(a){a.classList.toggle("on",a.dataset.r===r)});
-$("#hd").classList.remove("open");window.scrollTo(0,0)}
-window.addEventListener("hashchange",render);
+$("#hd").classList.remove("open");window.scrollTo({top:0,behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});observeReveal()}
+function observeReveal(){var nodes=document.querySelectorAll("#view .page section,#view .page .hero,#view .page .ph,#view .page .dl,#view .page .box,#view .page .ac");if(!("IntersectionObserver" in window)){nodes.forEach(function(n){n.classList.add("visible")});return}var io=new IntersectionObserver(function(entries){entries.forEach(function(entry){if(entry.isIntersecting){entry.target.classList.add("visible");io.unobserve(entry.target)}})},{threshold:.10,rootMargin:"0px 0px -35px 0px"});nodes.forEach(function(n){n.classList.add("reveal");io.observe(n)})}window.addEventListener("hashchange",render);
 $("#mn").onclick=function(){$("#hd").classList.toggle("open")};
 $("#gs").onclick=function(){setTimeout(function(){var i=$("#view input");if(i)i.focus()},50)};
 render();
