@@ -12,7 +12,7 @@ import {mediaInfo,mediaDownload,removeMediaFile} from "./services/media.js";
 const __dirname=path.dirname(fileURLToPath(import.meta.url)),app=express(),origins=(process.env.ALLOWED_ORIGINS||"").split(",").map(s=>s.trim()).filter(Boolean);
 app.set("trust proxy",1);app.disable("x-powered-by");
 app.use(helmet({contentSecurityPolicy:{directives:{"default-src":["'self'"],"script-src":["'self'","'unsafe-inline'"],"style-src":["'self'","'unsafe-inline'","https://fonts.googleapis.com"],"font-src":["https://fonts.gstatic.com"],"img-src":["'self'","data:","https:"],"connect-src":["'self'","https://mediax-l89g.onrender.com"],"upgrade-insecure-requests":null}}}));
-app.use(cors({origin:(o,cb)=>cb(null,!o||origins.includes(o)||o==="https://vaeo.vercel.app")}));app.use(express.json({limit:"2kb"}));
+app.use(cors({origin:(o,cb)=>cb(null,!o||origins.includes(o)||o==="https://vaeo.vercel.app"),methods:["GET","POST","OPTIONS"],allowedHeaders:["Content-Type","Authorization"],optionsSuccessStatus:204}));app.options("*",cors({origin:(o,cb)=>cb(null,!o||origins.includes(o)||o==="https://vaeo.vercel.app"),methods:["GET","POST","OPTIONS"],allowedHeaders:["Content-Type","Authorization"],optionsSuccessStatus:204}));app.use(express.json({limit:"2kb"}));
 const limit=n=>rateLimit({windowMs:60000,limit:n,standardHeaders:true,legacyHeaders:false,handler:(_q,r)=>r.status(429).json({error:"rate"})});
 app.use("/api/media",limit(20));app.use("/api/media/download",limit(3));
 const wrap=fn=>(q,r,n)=>Promise.resolve(fn(q,r)).catch(n),files=new Map();
