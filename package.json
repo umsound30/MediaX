@@ -10,7 +10,8 @@
     "start": "node server.js",
     "dev": "node --watch server.js",
     "check": "node --check server.js && node --check services/media.js && node --check scripts/setup-media.js && node --check utils/validate.js",
-    "setup:media": "node scripts/setup-media.js"
+    "setup:media": "node scripts/setup-media.js",
+    "postinstall": "node scripts/setup-media.js"
   },
   "dependencies": {
     "cors": "^2.8.5",
