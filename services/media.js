@@ -224,9 +224,9 @@ async function getYoutubeInfo(url,audioOnly=false) {
   };
 }
 
-async function downloadYoutube(url,id,title) {
+async function downloadYoutube(url,id,title,knownInfo) {
   if(typeof id!=="string"||id.length>40)throw new ApiError(400,"invalid");
-  const info=await getYoutubeInfo(url,false);
+  const info=knownInfo||await getYoutubeInfo(url,false);
   const format=info.formats.find(item=>item.id===id);
   if(!format)throw new ApiError(400,"invalid");
 
@@ -303,7 +303,7 @@ export async function mediaDownload(url,id) {
   const info=await mediaInfo(url,false);
   const format=info.formats.find(item=>item.id===id);
   if(!format)throw new ApiError(400,"invalid");
-  if(info.source==="youtube")return downloadYoutube(url,id,info.title);
+  if(info.source==="youtube")return downloadYoutube(url,id,info.title,info);
 
   const directory=await fs.promises.mkdtemp(path.join(os.tmpdir(),"vaeo-"));
   const template=path.join(directory,"%(title).80s-%(id)s.%(ext)s");
