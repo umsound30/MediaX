@@ -1,56 +1,168 @@
-// YouTube via VidKraken (Apify actor). Flow: run actor -> poll pollUrl -> downloadUrl.
-import { ApifyClient } from "apify-client";
-import { ApiError, isMediaUrl, safeName } from "../utils/validate.js";
+import {spawn} from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import {fileURLToPath} from "node:url";
+import {ApiError,safeName} from "../utils/validate.js";
 
-const ACTOR = process.env.YT_ACTOR || "vidkraken/youtube-video-audio-downloader-reliable";
-const FORMATS = ["1080", "720", "480", "360", "audio"];
-let client;
-const apify = () => (client ??= new ApifyClient({ token: process.env.APIFY_TOKEN }));
+const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
+const BIN=path.join(ROOT,"bin");
+const YTDLP=process.env.YTDLP_PATH||path.join(BIN,"yt-dlp");
+const FFMPEG_DIR=process.env.FFMPEG_DIR||BIN;
+const AUDIO=new Set(["mp3","m4a","opus","wav","flac"]);
+const VIDEO=new Set(["mp4","mkv","webm"]);
+const MIN_HEIGHT=360;
+const MAX_HEIGHT=1080;
 
-export function ytFormats(audioOnly = false) {
-  const all = [
-    { id: "1080", type: "video", container: "MP4", label: "1080p" },
-    { id: "720", type: "video", container: "MP4", label: "720p" },
-    { id: "480", type: "video", container: "MP4", label: "480p" },
-    { id: "360", type: "video", container: "MP4", label: "360p" },
-    { id: "audio", type: "audio", container: "Audio", label: "Best available" },
-  ];
-  return audioOnly ? all.filter((f) => f.type === "audio") : all;
+function run(args,timeout=36000) {
+  return new Promise((resolve,reject)=>{
+    const child=spawn(YTDLP,[
+      "--ffmpeg-location",FFMPEG_DIR,
+      "--js-runtimes","node",
+      "--remote-components","ejs:npm",
+      "--no-playlist",
+      "--socket-timeout","8",
+      "--retries","1",
+      "--extractor-retries","1",
+      ...args
+    ],{stdio:["ignore","pipe","pipe"]});
+    let stdout="",stderr="",settled=false;
+    const finish=(error,value)=>{
+      if(settled)return;
+      settled=true;
+      clearTimeout(timer);
+      error?reject(error):resolve(value);
+    };
+    const timer=setTimeout(()=>{
+      child.kill("SIGKILL");
+      finish(new ApiError(504,"server"));
+    },timeout);
+    child.stdout.on("data",chunk=>{
+      stdout+=chunk;
+      if(stdout.length>20_000_000){
+        child.kill("SIGKILL");
+        finish(new ApiError(502,"failed"));
+      }
+    });
+    child.stderr.on("data",chunk=>{
+      stderr=(stderr+chunk.toString()).slice(-16000);
+    });
+    child.on("error",()=>finish(new ApiError(503,"setup")));
+    child.on("close",code=>{
+      if(code===0)return finish(null,stdout.trim());
+      const message=stderr.toLowerCase();
+      if(/\b(private video|this video is private|video is private)\b/.test(message))
+        return finish(new ApiError(403,"private"));
+      if(/members.only|sign in|login required|log in to|authentication required|age.restricted/.test(message))
+        return finish(new ApiError(403,"restricted"));
+      if(/unsupported url/.test(message))
+        return finish(new ApiError(422,"unsupported"));
+      if(/http error 429|too many requests|http error 403|forbidden/.test(message))
+        console.warn("[youtube] The source rejected the request (403/429).");
+      else
+        console.error("[youtube] Extraction failed:",stderr.slice(-2500));
+      finish(new ApiError(502,"failed"));
+    });
+  });
 }
 
-// Free metadata via YouTube oEmbed (no key, no billing). Duration isn't provided.
-export async function ytInfo(url, audioOnly) {
-  const r = await fetch("https://www.youtube.com/oembed?format=json&url=" + encodeURIComponent(url), { signal: AbortSignal.timeout(8000) });
-  if ([401, 403, 404].includes(r.status)) throw new ApiError(403, "private");
-  if (!r.ok) throw new ApiError(502, "failed");
-  const j = await r.json();
-  return { source: "youtube", title: j.title, thumbnail: j.thumbnail_url, duration: null, formats: ytFormats(audioOnly) };
-}
-
-async function waitForFile(pollUrl) {
-  const u = new URL(pollUrl);
-  if (u.protocol !== "https:" || !/(^|\.)vidkraken\.com$/i.test(u.hostname)) throw new ApiError(502, "failed");
-  const end = Date.now() + 120_000;
-  while (Date.now() < end) {
-    const r = await fetch(pollUrl, { signal: AbortSignal.timeout(10_000) });
-    if (r.ok) {
-      const j = await r.json();
-      if (j.status === "COMPLETED" && j.downloadUrl) return j;
-      if (j.status === "FAILED") throw new ApiError(502, "failed");
+function makeFormats(data,audioOnly=false) {
+  const raw=Array.isArray(data.formats)?data.formats:[];
+  const heights=[...new Set(raw
+    .filter(item=>item.vcodec&&item.vcodec!=="none"&&Number(item.height)>=MIN_HEIGHT&&Number(item.height)<=MAX_HEIGHT)
+    .map(item=>Number(item.height)))]
+    .sort((a,b)=>b-a);
+  const hasAudio=raw.some(item=>item.acodec&&item.acodec!=="none");
+  const formats=[];
+  if(!audioOnly) {
+    for(const height of heights) {
+      for(const container of VIDEO) {
+        formats.push({
+          id:"v"+height+"_"+container,
+          type:"video",
+          quality:height,
+          container:container.toUpperCase(),
+          label:height+"p"
+        });
+      }
     }
-    await new Promise((s) => setTimeout(s, 2000));
   }
-  throw new ApiError(504, "server");
+  if(hasAudio||heights.length) {
+    for(const container of AUDIO) {
+      formats.push({
+        id:"a_"+container,
+        type:"audio",
+        container:container.toUpperCase(),
+        label:container.toUpperCase()+" audio"
+      });
+    }
+  }
+  return formats;
 }
 
-export async function ytDownload(url, format) {
-  if (!FORMATS.includes(format)) throw new ApiError(400, "invalid");
-  const run = await apify().actor(ACTOR).call({ url, format }, { waitSecs: 90 });
-  const { items } = await apify().dataset(run.defaultDatasetId).listItems({ limit: 1 });
-  const job = items[0];
-  if (!job || job.error || !(job.pollUrl || job.downloadUrl)) throw new ApiError(502, "failed");
-  const done = job.downloadUrl ? job : await waitForFile(job.pollUrl);
-  if (!isMediaUrl(done.downloadUrl)) throw new ApiError(502, "failed");
-  const ext = (new URL(done.downloadUrl).pathname.match(/\.(\w{2,4})$/) || [])[1] || (format === "audio" ? "m4a" : "mp4");
-  return { url: done.downloadUrl, filename: safeName(job.title, ext) };
+export async function getYoutubeInfo(url,audioOnly=false) {
+  const raw=await run([
+    "--dump-single-json",
+    "--skip-download",
+    "--no-check-formats",
+    "--",
+    url
+  ],36000);
+  let data;
+  try{data=JSON.parse(raw);}catch{throw new ApiError(502,"failed");}
+  if(data.entries||data._type==="playlist")throw new ApiError(422,"unsupported");
+  const formats=makeFormats(data,audioOnly);
+  if(!formats.length)throw new ApiError(422,"unsupported");
+  return {
+    source:"youtube",
+    title:String(data.title||"Media").slice(0,180),
+    thumbnail:data.thumbnail||"",
+    duration:Number(data.duration)||null,
+    formats
+  };
+}
+
+export async function downloadYoutube(url,id,title,knownInfo) {
+  if(typeof id!=="string"||id.length>40)throw new ApiError(400,"invalid");
+  const info=knownInfo||await getYoutubeInfo(url,false);
+  const format=info.formats.find(item=>item.id===id);
+  if(!format)throw new ApiError(400,"invalid");
+
+  const directory=await fs.promises.mkdtemp(path.join(os.tmpdir(),"vaeo-youtube-"));
+  const template=path.join(directory,"%(title).80s-%(id)s.%(ext)s");
+  const args=["--no-progress","-o",template];
+
+  if(format.type==="video") {
+    const height=Number(format.quality);
+    const extension=format.container.toLowerCase();
+    if(!Number.isInteger(height)||height<MIN_HEIGHT||height>MAX_HEIGHT||!VIDEO.has(extension))
+      throw new ApiError(400,"invalid");
+    args.push(
+      "-f","bestvideo[height<="+height+"]+bestaudio/best[height<="+height+"]",
+      "--merge-output-format",extension
+    );
+    if(extension!=="mkv")args.push("--remux-video",extension);
+  } else {
+    const extension=format.container.toLowerCase();
+    if(!AUDIO.has(extension))throw new ApiError(400,"invalid");
+    args.push("-f","bestaudio/best","-x","--audio-format",extension,"--audio-quality","0");
+  }
+
+  try {
+    await run([...args,"--",url],480000);
+    const names=await fs.promises.readdir(directory);
+    const filename=names.find(name=>!name.endsWith(".part")&&!name.endsWith(".ytdl"));
+    if(!filename)throw new ApiError(502,"failed");
+    const filepath=path.join(directory,filename);
+    const stat=await fs.promises.stat(filepath);
+    if(!stat.isFile()||stat.size<1||stat.size>1_500_000_000)
+      throw new ApiError(413,"failed");
+    return {
+      filepath,
+      filename:safeName(title||info.title,path.extname(filename).slice(1)||"bin")
+    };
+  } catch(error) {
+    await fs.promises.rm(directory,{recursive:true,force:true});
+    throw error;
+  }
 }
