@@ -4,29 +4,345 @@ import os from "node:os";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
 import {ApiError,safeName} from "../utils/validate.js";
-const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),".."),BIN=path.join(ROOT,"bin");
-const YTDLP=process.env.YTDLP_PATH||path.join(BIN,"yt-dlp"),FFMPEG_DIR=process.env.FFMPEG_DIR||BIN;
-const AUDIO=new Set(["mp3","m4a","opus","wav","flac"]),VIDEO=new Set(["mp4","mkv","webm"]);
-function run(args,timeout=90000){return new Promise((resolve,reject)=>{const p=spawn(YTDLP,["--ffmpeg-location",FFMPEG_DIR,"--js-runtimes","node","--remote-components","ejs:npm",...args],{stdio:["ignore","pipe","pipe"]});let out="",err="",done=false;const finish=(e,v)=>{if(done)return;done=true;clearTimeout(timer);e?reject(e):resolve(v)};const timer=setTimeout(()=>{p.kill("SIGKILL");finish(new ApiError(504,"server"))},timeout);p.stdout.on("data",d=>{out+=d;if(out.length>20000000)p.kill("SIGKILL")});p.stderr.on("data",d=>{err=(err+d).slice(-500000)});p.on("error",()=>finish(new ApiError(503,"setup")));p.on("close",c=>{if(c===0)return finish(null,out.trim());const m=err.toLowerCase();if(/\b(private video|this video is private|video is private|private post|this post is private|private account)\b/.test(m))return finish(new ApiError(403,"private"));if(/members.only|sign in|login required|log in to|authentication required|age.restricted/.test(m))return finish(new ApiError(403,"restricted"));if(/unsupported url/.test(m))return finish(new ApiError(422,"unsupported"));console.error("[yt-dlp]",err.slice(-1600));finish(new ApiError(502,"failed"))})})}
-async function runYoutube(args,timeout=90000){
- const attempts=[
-  {name:"default clients",extra:[]},
-  {name:"web/mweb/tv clients",extra:["--extractor-args","youtube:player_client=web,mweb,tv"]},
-  {name:"iOS client",extra:["--extractor-args","youtube:player_client=ios"]},
-  {name:"IPv4 default clients",extra:["--force-ipv4"]}
- ];
- let last;
- for(const attempt of attempts){
-  try{return await run([...attempt.extra,...args],Math.min(timeout,90000))}
-  catch(e){
-   if(!(e instanceof ApiError)||e.status!==502)throw e;
-   last=e;
-   console.warn("[yt-dlp] YouTube extraction failed with "+attempt.name+"; trying next fallback");
-  }
- }
- throw last||new ApiError(502,"failed");
+
+const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
+const BIN=path.join(ROOT,"bin");
+const YTDLP=process.env.YTDLP_PATH||path.join(BIN,"yt-dlp");
+const FFMPEG_DIR=process.env.FFMPEG_DIR||BIN;
+const AUDIO=new Set(["mp3","m4a","opus","wav","flac"]);
+const VIDEO=new Set(["mp4","mkv","webm"]);
+
+/* Shared process runner. Instagram keeps its existing yt-dlp flow. */
+function run(args,timeout=90000) {
+  return new Promise((resolve,reject)=>{
+    const child=spawn(YTDLP,[
+      "--ffmpeg-location",FFMPEG_DIR,
+      "--js-runtimes","node",
+      "--remote-components","ejs:npm",
+      ...args
+    ],{stdio:["ignore","pipe","pipe"]});
+    let stdout="",stderr="",settled=false;
+    const finish=(error,value)=>{
+      if(settled)return;
+      settled=true;
+      clearTimeout(timer);
+      error?reject(error):resolve(value);
+    };
+    const timer=setTimeout(()=>{
+      child.kill("SIGKILL");
+      finish(new ApiError(504,"server"));
+    },timeout);
+    child.stdout.on("data",chunk=>{
+      stdout+=chunk;
+      if(stdout.length>20_000_000)child.kill("SIGKILL");
+    });
+    child.stderr.on("data",chunk=>{
+      stderr=(stderr+chunk.toString()).slice(-500000);
+    });
+    child.on("error",()=>finish(new ApiError(503,"setup")));
+    child.on("close",code=>{
+      if(code===0)return finish(null,stdout.trim());
+      const message=stderr.toLowerCase();
+      if(/\b(private video|this video is private|video is private|private post|this post is private|private account)\b/.test(message))
+        return finish(new ApiError(403,"private"));
+      if(/members.only|sign in|login required|log in to|authentication required|age.restricted/.test(message))
+        return finish(new ApiError(403,"restricted"));
+      if(/unsupported url/.test(message))return finish(new ApiError(422,"unsupported"));
+      console.error("[yt-dlp Instagram]",stderr.slice(-1600));
+      finish(new ApiError(502,"failed"));
+    });
+  });
 }
-function makeFormats(d,audioOnly,source){const raw=d.formats||[],hs=[...new Set(raw.filter(f=>f.vcodec&&f.vcodec!=="none"&&Number(f.height)>0).map(f=>Number(f.height)))].sort((a,b)=>b-a),audio=raw.some(f=>f.acodec&&f.acodec!=="none"),out=[];if(source==="instagram"&&hs.length)hs.splice(1);if(!audioOnly)for(const h of hs)for(const c of VIDEO)out.push({id:"v"+h+"_"+c,type:"video",quality:h,container:c.toUpperCase(),label:source==="instagram"?"Original quality":h+"p"});if(audio||hs.length)for(const c of AUDIO)out.push({id:"a_"+c,type:"audio",container:c.toUpperCase(),label:c.toUpperCase()+" audio"});return out}
-export async function mediaInfo(url,audioOnly=false){const source=new URL(url).hostname.toLowerCase().endsWith("instagram.com")?"instagram":"youtube",args=["--verbose","--dump-single-json","--skip-download","--no-check-formats","--no-warnings","--no-playlist","--",url],raw=source==="youtube"?await runYoutube(args):await run(args);let d;try{d=JSON.parse(raw)}catch{throw new ApiError(502,"failed")}if(d.entries||d._type==="playlist")throw new ApiError(422,"unsupported");const formats=makeFormats(d,audioOnly,source);if(!formats.length)throw new ApiError(502,"failed");return{source,title:String(d.title||"Media").slice(0,180),thumbnail:d.thumbnail||"",duration:Number(d.duration)||null,formats}}
-export async function mediaDownload(url,id){if(typeof id!=="string"||id.length>40)throw new ApiError(400,"invalid");const info=await mediaInfo(url,false),f=info.formats.find(x=>x.id===id);if(!f)throw new ApiError(400,"invalid");const dir=await fs.promises.mkdtemp(path.join(os.tmpdir(),"vaeo-")),template=path.join(dir,"%(title).80s-%(id)s.%(ext)s"),args=["--no-warnings","--no-playlist","--no-progress","--socket-timeout","20","--retries","2","-o",template];if(f.type==="video"){const h=Number(f.quality),ext=f.container.toLowerCase();if(!Number.isInteger(h)||!VIDEO.has(ext))throw new ApiError(400,"invalid");args.push("-f","bestvideo[height<="+h+"]+bestaudio/best[height<="+h+"]","--merge-output-format",ext);if(ext!=="mkv")args.push("--remux-video",ext)}else{const ext=f.container.toLowerCase();if(!AUDIO.has(ext))throw new ApiError(400,"invalid");args.push("-f","bestaudio/best","-x","--audio-format",ext,"--audio-quality","0")}args.push("--",url);try{await (info.source==="youtube"?runYoutube(args,480000):run(args,480000));const names=await fs.promises.readdir(dir),name=names.find(n=>!n.endsWith(".part")&&!n.endsWith(".ytdl"));if(!name)throw new ApiError(502,"failed");const filepath=path.join(dir,name),st=await fs.promises.stat(filepath);if(!st.isFile()||st.size<1||st.size>1500000000)throw new ApiError(413,"failed");return{filepath,filename:safeName(info.title,path.extname(name).slice(1)||"bin")}}catch(e){await fs.promises.rm(dir,{recursive:true,force:true});throw e}}
-export async function removeMediaFile(filepath){if(filepath?.startsWith(os.tmpdir()+path.sep))await fs.promises.rm(path.dirname(filepath),{recursive:true,force:true}).catch(()=>{})}
+
+/*
+ * YouTube-only pipeline.
+ * Do not cycle through every YouTube client: Render currently receives
+ * upstream 403/429 responses and the old fallback chain caused ~120s waits.
+ * Two bounded, explicit client attempts keep metadata requests responsive.
+ */
+function runYoutubeOnce(args,timeout) {
+  return new Promise((resolve,reject)=>{
+    const child=spawn(YTDLP,[
+      "--ffmpeg-location",FFMPEG_DIR,
+      "--js-runtimes","node",
+      "--remote-components","ejs:npm",
+      "--no-playlist",
+      "--no-warnings",
+      "--socket-timeout","8",
+      "--retries","1",
+      "--extractor-retries","1",
+      ...args
+    ],{stdio:["ignore","pipe","pipe"]});
+    let stdout="",stderr="",settled=false;
+    const finish=(error,value)=>{
+      if(settled)return;
+      settled=true;
+      clearTimeout(timer);
+      error?reject(error):resolve(value);
+    };
+    const timer=setTimeout(()=>{
+      child.kill("SIGKILL");
+      finish(new ApiError(504,"failed"));
+    },timeout);
+    child.stdout.on("data",chunk=>{
+      stdout+=chunk;
+      if(stdout.length>20_000_000){
+        child.kill("SIGKILL");
+        finish(new ApiError(502,"failed"));
+      }
+    });
+    child.stderr.on("data",chunk=>{
+      stderr=(stderr+chunk.toString()).slice(-16000);
+    });
+    child.on("error",()=>finish(new ApiError(503,"setup")));
+    child.on("close",code=>{
+      if(code===0)return finish(null,stdout.trim());
+      const message=stderr.toLowerCase();
+      if(/\b(private video|this video is private|video is private)\b/.test(message))
+        return finish(new ApiError(403,"private"));
+      if(/members.only|sign in|login required|log in to|authentication required|age.restricted/.test(message))
+        return finish(new ApiError(403,"restricted"));
+      if(/unsupported url/.test(message))
+        return finish(new ApiError(422,"unsupported"));
+      if(/http error 429|too many requests|http error 403|forbidden/.test(message))
+        console.warn("[youtube] YouTube upstream rejected the request (403/429).");
+      else
+        console.error("[youtube] Extraction failed:",stderr.slice(-1200));
+      finish(new ApiError(502,"failed"));
+    });
+  });
+}
+
+async function runYoutube(args,{timeout=18000}={}) {
+  const clients=[
+    ["web_safari",["--extractor-args","youtube:player_client=web_safari"]],
+    ["android",["--extractor-args","youtube:player_client=android"]]
+  ];
+  let lastError;
+  const perAttempt=Math.max(8000,Math.floor(timeout/clients.length));
+  for(const [name,clientArgs] of clients) {
+    try {
+      return await runYoutubeOnce([...clientArgs,...args],perAttempt);
+    } catch(error) {
+      if(!(error instanceof ApiError)||![502,504].includes(error.status))throw error;
+      lastError=error;
+      console.warn("[youtube] Client attempt failed:",name);
+    }
+  }
+  throw lastError||new ApiError(502,"failed");
+}
+
+function makeYoutubeFormats(data,audioOnly) {
+  const raw=Array.isArray(data.formats)?data.formats:[];
+  const heights=[...new Set(raw
+    .filter(item=>item.vcodec&&item.vcodec!=="none"&&Number(item.height)>0)
+    .map(item=>Number(item.height)))]
+    .sort((a,b)=>b-a);
+  const hasAudio=raw.some(item=>item.acodec&&item.acodec!=="none");
+  const formats=[];
+  if(!audioOnly) {
+    for(const height of heights) {
+      for(const container of VIDEO) {
+        formats.push({
+          id:"v"+height+"_"+container,
+          type:"video",
+          quality:height,
+          container:container.toUpperCase(),
+          label:height+"p"
+        });
+      }
+    }
+  }
+  if(hasAudio||heights.length) {
+    for(const container of AUDIO) {
+      formats.push({
+        id:"a_"+container,
+        type:"audio",
+        container:container.toUpperCase(),
+        label:container.toUpperCase()+" audio"
+      });
+    }
+  }
+  return formats;
+}
+
+function makeInstagramFormats(data,audioOnly) {
+  const raw=data.formats||[];
+  const heights=[...new Set(raw
+    .filter(item=>item.vcodec&&item.vcodec!=="none"&&Number(item.height)>0)
+    .map(item=>Number(item.height)))]
+    .sort((a,b)=>b-a);
+  const hasAudio=raw.some(item=>item.acodec&&item.acodec!=="none");
+  const formats=[];
+  if(heights.length)heights.splice(1);
+  if(!audioOnly) {
+    for(const height of heights) {
+      for(const container of VIDEO) {
+        formats.push({
+          id:"v"+height+"_"+container,
+          type:"video",
+          quality:height,
+          container:container.toUpperCase(),
+          label:"Original quality"
+        });
+      }
+    }
+  }
+  if(hasAudio||heights.length) {
+    for(const container of AUDIO) {
+      formats.push({
+        id:"a_"+container,
+        type:"audio",
+        container:container.toUpperCase(),
+        label:container.toUpperCase()+" audio"
+      });
+    }
+  }
+  return formats;
+}
+
+async function getYoutubeInfo(url,audioOnly=false) {
+  const args=[
+    "--dump-single-json",
+    "--skip-download",
+    "--no-check-formats",
+    "--",
+    url
+  ];
+  const raw=await runYoutube(args,{timeout:36000});
+  let data;
+  try{data=JSON.parse(raw);}catch{throw new ApiError(502,"failed");}
+  if(data.entries||data._type==="playlist")throw new ApiError(422,"unsupported");
+  const formats=makeYoutubeFormats(data,audioOnly);
+  if(!formats.length)throw new ApiError(502,"failed");
+  return {
+    source:"youtube",
+    title:String(data.title||"Media").slice(0,180),
+    thumbnail:data.thumbnail||"",
+    duration:Number(data.duration)||null,
+    formats
+  };
+}
+
+async function downloadYoutube(url,id,title) {
+  if(typeof id!=="string"||id.length>40)throw new ApiError(400,"invalid");
+  const info=await getYoutubeInfo(url,false);
+  const format=info.formats.find(item=>item.id===id);
+  if(!format)throw new ApiError(400,"invalid");
+
+  const directory=await fs.promises.mkdtemp(path.join(os.tmpdir(),"vaeo-youtube-"));
+  const template=path.join(directory,"%(title).80s-%(id)s.%(ext)s");
+  const args=["--no-progress","-o",template];
+
+  if(format.type==="video") {
+    const height=Number(format.quality);
+    const extension=format.container.toLowerCase();
+    if(!Number.isInteger(height)||!VIDEO.has(extension))throw new ApiError(400,"invalid");
+    args.push(
+      "-f","bestvideo[height<="+height+"]+bestaudio/best[height<="+height+"]",
+      "--merge-output-format",extension
+    );
+    if(extension!=="mkv")args.push("--remux-video",extension);
+  } else {
+    const extension=format.container.toLowerCase();
+    if(!AUDIO.has(extension))throw new ApiError(400,"invalid");
+    args.push("-f","bestaudio/best","-x","--audio-format",extension,"--audio-quality","0");
+  }
+
+  try {
+    // Downloads need a longer total deadline than metadata. Keep only two
+    // client attempts and cap the combined extraction/download time.
+    await runYoutube([...args,"--",url],{timeout:480000});
+    const names=await fs.promises.readdir(directory);
+    const filename=names.find(name=>!name.endsWith(".part")&&!name.endsWith(".ytdl"));
+    if(!filename)throw new ApiError(502,"failed");
+    const filepath=path.join(directory,filename);
+    const stat=await fs.promises.stat(filepath);
+    if(!stat.isFile()||stat.size<1||stat.size>1_500_000_000)
+      throw new ApiError(413,"failed");
+    return {
+      filepath,
+      filename:safeName(title||info.title,path.extname(filename).slice(1)||"bin")
+    };
+  } catch(error) {
+    await fs.promises.rm(directory,{recursive:true,force:true});
+    throw error;
+  }
+}
+
+export async function mediaInfo(url,audioOnly=false) {
+  const source=new URL(url).hostname.toLowerCase().endsWith("instagram.com")?"instagram":"youtube";
+  if(source==="youtube")return getYoutubeInfo(url,audioOnly);
+
+  const args=[
+    "--dump-single-json",
+    "--skip-download",
+    "--no-check-formats",
+    "--no-warnings",
+    "--no-playlist",
+    "--",
+    url
+  ];
+  const raw=await run(args);
+  let data;
+  try{data=JSON.parse(raw);}catch{throw new ApiError(502,"failed");}
+  if(data.entries||data._type==="playlist")throw new ApiError(422,"unsupported");
+  const formats=makeInstagramFormats(data,audioOnly);
+  if(!formats.length)throw new ApiError(502,"failed");
+  return {
+    source:"instagram",
+    title:String(data.title||"Media").slice(0,180),
+    thumbnail:data.thumbnail||"",
+    duration:Number(data.duration)||null,
+    formats
+  };
+}
+
+export async function mediaDownload(url,id) {
+  if(typeof id!=="string"||id.length>40)throw new ApiError(400,"invalid");
+  const info=await mediaInfo(url,false);
+  const format=info.formats.find(item=>item.id===id);
+  if(!format)throw new ApiError(400,"invalid");
+  if(info.source==="youtube")return downloadYoutube(url,id,info.title);
+
+  const directory=await fs.promises.mkdtemp(path.join(os.tmpdir(),"vaeo-"));
+  const template=path.join(directory,"%(title).80s-%(id)s.%(ext)s");
+  const args=[
+    "--no-warnings","--no-playlist","--no-progress",
+    "--socket-timeout","20","--retries","2","-o",template
+  ];
+  if(format.type==="video") {
+    const height=Number(format.quality);
+    const extension=format.container.toLowerCase();
+    if(!Number.isInteger(height)||!VIDEO.has(extension))throw new ApiError(400,"invalid");
+    args.push("-f","bestvideo[height<="+height+"]+bestaudio/best[height<="+height+"]","--merge-output-format",extension);
+    if(extension!=="mkv")args.push("--remux-video",extension);
+  } else {
+    const extension=format.container.toLowerCase();
+    if(!AUDIO.has(extension))throw new ApiError(400,"invalid");
+    args.push("-f","bestaudio/best","-x","--audio-format",extension,"--audio-quality","0");
+  }
+  args.push("--",url);
+  try {
+    await run(args,480000);
+    const names=await fs.promises.readdir(directory);
+    const filename=names.find(name=>!name.endsWith(".part")&&!name.endsWith(".ytdl"));
+    if(!filename)throw new ApiError(502,"failed");
+    const filepath=path.join(directory,filename);
+    const stat=await fs.promises.stat(filepath);
+    if(!stat.isFile()||stat.size<1||stat.size>1_500_000_000)
+      throw new ApiError(413,"failed");
+    return {
+      filepath,
+      filename:safeName(info.title,path.extname(filename).slice(1)||"bin")
+    };
+  } catch(error) {
+    await fs.promises.rm(directory,{recursive:true,force:true});
+    throw error;
+  }
+}
+
+export async function removeMediaFile(filepath) {
+  if(filepath?.startsWith(os.tmpdir()+path.sep))
+    await fs.promises.rm(path.dirname(filepath),{recursive:true,force:true}).catch(()=>{});
+}
