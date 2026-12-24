@@ -22,7 +22,7 @@ const wrap=fn=>(q,r,n)=>Promise.resolve(fn(q,r)).catch(n),files=new Map();
 setInterval(()=>{for(const[k,v]of files)if(v.exp<Date.now()){files.delete(k);removeMediaFile(v.filepath)}},60000).unref();
 function parse(body){if(body?.authorized!==true)throw new ApiError(403,"permission");const c=classify(body?.url);if(!c)throw new ApiError(400,"invalid");if(c.source==="unsupported")throw new ApiError(422,"unsupported");return c}
 const upload=multer({dest:os.tmpdir(),limits:{fileSize:300*1024*1024,files:1},fileFilter:(_q,file,cb)=>cb(null,/^(video|audio)\//i.test(file.mimetype))});
-app.get("/api/health",(_q,r)=>r.json({ok:true,configured:true,provider:"authorized-file-converter",formats:true}));
+app.get("/api/health",(_q,r)=>r.json({ok:true,configured:true,provider:"yt-dlp-for-supported-public-media",formats:true}));
 app.post("/api/youtube/metadata",limit(10),wrap(async(q,r)=>{
   const c=classify(q.body?.url);
   if(!c||c.source!=="youtube")throw new ApiError(400,"invalid");
@@ -33,8 +33,8 @@ app.post("/api/youtube/metadata",limit(10),wrap(async(q,r)=>{
   const data=await response.json();
   r.json({title:String(data.title||"").slice(0,180),author:String(data.author_name||"").slice(0,100),thumbnail:data.thumbnail_url||"",provider:"YouTube oEmbed"});
 }));
-app.post("/api/media/info",wrap(async(q,r)=>{const c=parse(q.body),audio=q.body.mode==="audio";if(c.source==="youtube")throw new ApiError(422,"youtube_import");if(audio)throw new ApiError(422,"unsupported");r.json(await mediaInfo(c.url,audio))}));
-app.post("/api/media/download",wrap(async(q,r)=>{const c=parse(q.body);if(c.source==="youtube")throw new ApiError(422,"youtube_import");const f=await mediaDownload(c.url,String(q.body.format||"")),token=crypto.randomBytes(20).toString("hex");files.set(token,{...f,exp:Date.now()+600000});r.json({downloadUrl:"/api/media/file/"+token,filename:f.filename})}));
+app.post("/api/media/info",wrap(async(q,r)=>{const c=parse(q.body),audio=q.body.mode==="audio";if(audio&&c.source!=="youtube")throw new ApiError(422,"unsupported");r.json(await mediaInfo(c.url,audio))}));
+app.post("/api/media/download",wrap(async(q,r)=>{const c=parse(q.body);const f=await mediaDownload(c.url,String(q.body.format||"")),token=crypto.randomBytes(20).toString("hex");files.set(token,{...f,exp:Date.now()+600000});r.json({downloadUrl:"/api/media/file/"+token,filename:f.filename})}));
 app.post("/api/youtube/convert",limit(2),(q,r,next)=>upload.single("media")(q,r,error=>{
   if(error){if(q.file?.path)fs.promises.rm(q.file.path,{force:true});return r.status(error.code==="LIMIT_FILE_SIZE"?413:400).json({error:error.code==="LIMIT_FILE_SIZE"?"file_too_large":"invalid"})}
   next();
