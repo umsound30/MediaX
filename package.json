@@ -1,22 +1,24 @@
 {
   "name": "mediax-server",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=18.17"
+    "node": ">=20"
   },
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "check": "node --check server.js && node --check services/youtube.js && node --check services/instagram.js && node --check utils/validate.js"
+    "check": "node --check server.js && node --check services/media.js && node --check scripts/setup-media.js && node --check utils/validate.js",
+    "setup:media": "node scripts/setup-media.js"
   },
   "dependencies": {
-    "apify-client": "^2.9.0",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "express": "^4.21.0",
     "express-rate-limit": "^7.4.0",
+    "ffmpeg-static": "^5.2.0",
+    "ffprobe-static": "^3.1.0",
     "helmet": "^7.1.0"
   }
 }
