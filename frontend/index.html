@@ -139,6 +139,8 @@ await READY;if(!LIVE)throw{code:"offline"};if(!CONFIGURED)throw{code:"setup"}
 var r;try{r=await fetch(API_BASE+"/api/media/info",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url:v,mode:mode,authorized:true})})}catch(e){throw{code:"server"}}
 if(!r.ok)await bad(r);
 var result=await r.json();
+// Instagram responds synchronously with {source, title, formats}; only YouTube uses job polling.
+if(result&&result.source)return result;
 if(result.status==="complete")return result.data;
 if(result.status!=="processing"||!result.jobId)throw{code:"youtube_import"};
 var deadline=Date.now()+6*60*1000;
