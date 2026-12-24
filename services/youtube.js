@@ -1,176 +1,191 @@
-import {spawn} from "node:child_process";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {fileURLToPath} from "node:url";
-import {ApiError,safeName} from "../utils/validate.js";
+import {Readable,Transform} from "node:stream";
+import {pipeline} from "node:stream/promises";
+import {ApiError,safeName,isMediaUrl} from "../utils/validate.js";
 
-const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
-const BIN=path.join(ROOT,"bin");
-const YTDLP=process.env.YTDLP_PATH||path.join(BIN,"yt-dlp");
-const FFMPEG_DIR=process.env.FFMPEG_DIR||BIN;
+const API="https://api.apify.com/v2";
+const DEFAULT_ACTOR="streamers~youtube-video-downloader";
+const QUALITY_OPTIONS=new Set(["144p","240p","360p","480p","720p","1080p","1440p","2160p"]);
+function actorId(){
+  let value=String(process.env.YT_ACTOR||DEFAULT_ACTOR).trim();
+  if(value.startsWith("https://")||value.startsWith("http://")){
+    try{
+      const parsed=new URL(value);
+      const host=parsed.hostname.toLowerCase();
+      if(host!=="apify.com"&&!host.endsWith(".apify.com"))throw new Error("invalid actor URL");
+      value=parsed.pathname.split("/").filter(Boolean).slice(0,2).join("~");
+    }catch{throw new ApiError(503,"setup");}
+  }
+  value=value.split("/").filter(Boolean).join("~");
+  if(!value||[...value].some(ch=>!/[a-zA-Z0-9_~-]/.test(ch)))throw new ApiError(503,"setup");
+  return value;
+}
+function preferredQuality(){
+  const value=(process.env.YT_PREFERRED_QUALITY||"1080p").trim();
+  return QUALITY_OPTIONS.has(value)?value:"1080p";
+}
 const MAX_BYTES=1_500_000_000;
-const MAX_HEIGHT=1080;
-const VIDEO_FORMATS=new Set(["mp4"]);
-const AUDIO_FORMATS=new Set(["mp3"]);
+const CACHE_TTL=8*60*1000;
+const JOB_TTL=12*60*1000;
+const jobs=new Map();
+const cache=new Map();
+const active=new Map();
 
-function runYtDlp(args,timeout=90000,maxOutput=12_000_000){
-  return new Promise((resolve,reject)=>{
-    const child=spawn(YTDLP,["--ffmpeg-location",FFMPEG_DIR,"--js-runtimes","node","--remote-components","ejs:npm",...args],{stdio:["ignore","pipe","pipe"]});
-    let stdout="",stderr="",settled=false;
-    const finish=(error,value)=>{
-      if(settled)return;
-      settled=true;
-      clearTimeout(timer);
-      error?reject(error):resolve(value);
-    };
-    const timer=setTimeout(()=>{
-      child.kill("SIGKILL");
-      finish(new ApiError(504,"server"));
-    },timeout);
-    child.stdout.on("data",chunk=>{
-      stdout+=chunk.toString();
-      if(stdout.length>maxOutput){
-        child.kill("SIGKILL");
-        finish(new ApiError(413,"failed"));
-      }
-    });
-    child.stderr.on("data",chunk=>{stderr=(stderr+chunk.toString()).slice(-120000);});
-    child.on("error",()=>finish(new ApiError(503,"setup")));
-    child.on("close",code=>{
-      if(code===0)return finish(null,stdout.trim());
-      const message=stderr.toLowerCase();
-      // Sanitized diagnostics distinguish actual restrictions from generic verification failures.
-      const diagnostic=stderr.slice(-2400).replace(/https?:\/\/[^\s]+/g,"[url]");
-      console.warn("[yt-dlp YouTube diagnostic]",JSON.stringify({
-        category:/\b(private video|this video is private|video is private|private account)\b/.test(message)?"private":
-          /sign in to confirm (?:you are|you're|you’re) not a bot|confirm (?:you are|you're|you’re) not a bot|not a bot|unusual traffic|automated queries|verification required/.test(message)?"verification":
-          /members.only|sign in|login required|log in to|authentication required|age.restricted|confirm your age/.test(message)?"restricted":"other",
-        exitCode:code,
-        stderr:diagnostic
-      }));
-      if(/\b(private video|this video is private|video is private|private account)\b/.test(message))
-        return finish(new ApiError(403,"private"));
-      if(/sign in to confirm (?:you are|you're|you’re) not a bot|confirm (?:you are|you're|you’re) not a bot|not a bot|unusual traffic|automated queries|verification required/.test(message))
-        return finish(new ApiError(503,"youtube_verification"));
-      if(/members.only|sign in|login required|log in to|authentication required|age.restricted|confirm your age/.test(message))
-        return finish(new ApiError(403,"restricted"));
-      if(/unsupported url/.test(message))return finish(new ApiError(422,"unsupported"));
-      if(/requested format is not available|no video formats found/.test(message))
-        return finish(new ApiError(422,"youtube_import"));
-      console.error("[yt-dlp YouTube]",stderr.slice(-1600));
-      finish(new ApiError(502,"youtube_import"));
-    });
-  });
+// Log configuration presence only; never print or expose the secret value.
+console.info("[apify] APIFY_TOKEN configured:",Boolean(String(process.env.APIFY_TOKEN||"").trim()));
+console.info("[apify] YT_ACTOR configuration valid:",(()=>{try{actorId();return true;}catch{return false;}})());
+
+function token(){const value=String(process.env.APIFY_TOKEN||"").trim();if(!value)throw new ApiError(503,"setup");return value;}
+function apiUrl(pathname){return API+pathname+(pathname.includes("?")?"&":"?")+"token="+encodeURIComponent(token());}
+function getCached(url){const value=cache.get(url);if(!value||value.expires<Date.now()){cache.delete(url);return null;}return value;}
+function normalizeItem(items){
+  if(!Array.isArray(items)||!items.length)throw new ApiError(422,"youtube_import");
+  const root=items.find(v=>v&&typeof v==="object"&&(v.downloadedFileUrl||v.videoUrl||v.downloadUrl||v.audioOnlyUrl||v.audioUrl))||items.find(v=>v&&typeof v==="object")||{};
+  const item=root.result&&typeof root.result==="object"?{...root,...root.result}:root;
+  const videoUrl=[item.downloadedFileUrl,item.videoUrl,item.downloadUrl].find(v=>typeof v==="string"&&/^https:\/\//i.test(v))||null;
+  const audioUrl=[item.audioOnlyUrl,item.audioUrl].find(v=>typeof v==="string"&&/^https:\/\//i.test(v))||null;
+  const thumbnail=typeof item.thumbnail==="string"?item.thumbnail:typeof item.thumbnailUrl==="string"?item.thumbnailUrl:"";
+  const title=String(item.title||item.videoTitle||item.name||"YouTube video").slice(0,180);
+  const quality=String(item.quality||item.resolution||"Available quality");
+  const duration=Number(item.duration||item.durationSeconds)||null;
+  if(!videoUrl&&!audioUrl)throw new ApiError(422,"youtube_import");
+  for(const url of [videoUrl,audioUrl])if(url&&!isMediaUrl(url))throw new ApiError(502,"failed");
+  return {item,title,videoUrl,audioUrl,thumbnail,quality,duration,expires:Date.now()+CACHE_TTL};
 }
-
-function makeInfo(data,audioOnly){
-  if(data.entries||data._type==="playlist")throw new ApiError(422,"unsupported");
-  const raw=Array.isArray(data.formats)?data.formats:[];
-  const heights=[...new Set(raw
-    .filter(item=>item.vcodec&&item.vcodec!=="none"&&Number(item.height)>0&&Number(item.height)<=MAX_HEIGHT)
-    .map(item=>Number(item.height)))]
-    .sort((a,b)=>b-a);
-  const hasAudio=raw.some(item=>item.acodec&&item.acodec!=="none")||heights.length>0;
+function toInfo(value,audioOnly){
   const formats=[];
-  if(!audioOnly){
-    for(const height of heights){
-      formats.push({
-        id:"v"+height+"_mp4",
-        type:"video",
-        quality:height,
-        container:"MP4",
-        label:height+"p"
-      });
-    }
-  }
-  if(hasAudio){
-    formats.push({id:"a_mp3",type:"audio",container:"MP3",label:"MP3 audio"});
-  }
+  if(!audioOnly&&value.videoUrl)formats.push({id:"v1080_mp4",type:"video",quality:1080,container:"MP4",label:value.quality});
+  if(value.audioUrl)formats.push({id:"a_original",type:"audio",container:"M4A",label:"Available audio"});
   if(!formats.length)throw new ApiError(422,"youtube_import");
-  return {
-    source:"youtube",
-    title:String(data.title||"YouTube video").slice(0,180),
-    thumbnail:typeof data.thumbnail==="string"?data.thumbnail:"",
-    duration:Number(data.duration)||null,
-    formats
-  };
+  return {source:"youtube",title:value.title,thumbnail:value.thumbnail,duration:value.duration,formats};
 }
-
-export async function getYoutubeInfo(url,audioOnly=false){
-  const raw=await runYtDlp([
-    "--dump-single-json",
-    "--skip-download",
-    "--no-warnings",
-    "--no-playlist",
-    "--no-check-formats",
-    "--",
-    url
-  ],90000,20_000_000);
-  let data;
-  try{data=JSON.parse(raw);}catch{throw new ApiError(502,"youtube_import");}
-  return makeInfo(data,audioOnly);
-}
-
-export async function downloadYoutube(url,id,title,details){
-  const info=details||await getYoutubeInfo(url,false);
-  const format=info.formats.find(item=>item.id===id);
-  if(!format)throw new ApiError(400,"invalid");
-
-  if(format.type==="video"){
-    const height=Number(format.quality);
-    if(!Number.isInteger(height)||height<1||height>MAX_HEIGHT||!VIDEO_FORMATS.has(String(format.container).toLowerCase()))
-      throw new ApiError(400,"invalid");
-  }else if(format.type==="audio"){
-    if(!AUDIO_FORMATS.has(String(format.container).toLowerCase()))throw new ApiError(400,"invalid");
-  }else{
-    throw new ApiError(400,"invalid");
-  }
-
-  const directory=await fs.promises.mkdtemp(path.join(os.tmpdir(),"vaeo-youtube-"));
-  const template=path.join(directory,"%(title).80s-%(id)s.%(ext)s");
-  const args=[
-    "--no-warnings",
-    "--no-playlist",
-    "--no-progress",
-    "--no-part",
-    "--socket-timeout","20",
-    "--retries","2",
-    "-o",template
-  ];
-
-  if(format.type==="video"){
-    const height=Number(format.quality);
-    const extension=format.container.toLowerCase();
-    if(!Number.isInteger(height)||height<1||height>MAX_HEIGHT||!VIDEO_FORMATS.has(extension))
-      throw new ApiError(400,"invalid");
-    args.push(
-      "-f",
-      "bestvideo[height<="+height+"]+bestaudio/best[height<="+height+"]",
-      "--merge-output-format","mp4"
-    );
-  }else if(format.type==="audio"){
-    const extension=format.container.toLowerCase();
-    if(!AUDIO_FORMATS.has(extension))throw new ApiError(400,"invalid");
-    args.push("-f","bestaudio/best","-x","--audio-format","mp3","--audio-quality","0");
-  }else{
-    throw new ApiError(400,"invalid");
-  }
-
-  args.push("--",url);
+async function fetchJson(url,options={},timeout=12000){
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),timeout);
   try{
-    await runYtDlp(args,480000,2_000_000);
-    const names=await fs.promises.readdir(directory);
-    const filename=names.find(name=>!name.endsWith(".part")&&!name.endsWith(".ytdl"));
-    if(!filename)throw new ApiError(502,"failed");
+    const response=await fetch(url,{...options,signal:controller.signal,headers:{Accept:"application/json",...(options.headers||{})}});
+    const raw=await response.text();
+    let body={};try{body=raw?JSON.parse(raw):{};}catch{}
+    if(!response.ok){
+      const detail=JSON.stringify(body).slice(0,700);
+      console.error("[apify] HTTP "+response.status+": "+detail);
+      if(response.status===401||response.status===403){console.error("[apify] authentication/permission rejected (HTTP "+response.status+"). Check the server token and Apify account permissions.");throw new ApiError(502,"youtube_import");}
+      if(response.status===429)throw new ApiError(503,"youtube_import");
+      throw new ApiError(502,"youtube_import");
+    }
+    return body;
+  }catch(error){
+    if(error instanceof ApiError)throw error;
+    if(error.name==="AbortError")throw new ApiError(504,"youtube_import");
+    console.error("[apify] API request failed:",error.message);
+    throw new ApiError(502,"youtube_import");
+  }finally{clearTimeout(timer);}
+}
+export async function startYoutubeInfo(url,audioOnly=false){
+  const cached=getCached(url);
+  if(cached)return {status:"complete",data:toInfo(cached,audioOnly)};
+  const existing=active.get(url);
+  if(existing&&jobs.has(existing))return {status:"processing",jobId:existing};
+  const input={
+    videos:[{url}],
+    storeInKVStore:true,
+    preferredQuality:preferredQuality(),
+    preferredFormat:"mp4",
+    filenameTemplateParts:["title"]
+  };
+  const run=await fetchJson(apiUrl("/acts/"+encodeURIComponent(actorId())+"/runs?timeout=300"),{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify(input)
+  },12000);
+  const runData=run.data||run;
+  if(!runData.id)throw new ApiError(502,"youtube_import");
+  console.info("[apify] started YouTube actor run",runData.id,"using",actorId());
+  const jobId=crypto.randomUUID();
+  jobs.set(jobId,{id:jobId,runId:runData.id,url,audioOnly,created:Date.now(),lastPoll:0,polling:null,status:"RUNNING"});
+  active.set(url,jobId);
+  return {status:"processing",jobId};
+}
+export async function getYoutubeInfoJob(jobId){
+  const job=jobs.get(jobId);
+  if(!job||Date.now()-job.created>JOB_TTL){jobs.delete(jobId);throw new ApiError(404,"youtube_import");}
+  if(job.status==="SUCCEEDED"&&job.result)return {status:"complete",data:toInfo(job.result,job.audioOnly)};
+  if(job.status==="FAILED"||job.status==="ABORTED"||job.status==="TIMED-OUT")throw new ApiError(422,"youtube_import");
+  if(job.polling)return job.polling;
+  if(Date.now()-job.lastPoll<1500)return {status:"processing",jobId};
+  job.lastPoll=Date.now();
+  job.polling=(async()=>{
+    const run=await fetchJson(apiUrl("/actor-runs/"+encodeURIComponent(job.runId)),{},10000);
+    const data=run.data||run;
+    job.status=String(data.status||"RUNNING").toUpperCase();
+    if(job.status==="SUCCEEDED"){
+      const datasetId=data.defaultDatasetId;
+      if(!datasetId)throw new ApiError(502,"youtube_import");
+      const items=await fetchJson(apiUrl("/datasets/"+encodeURIComponent(datasetId)+"/items?clean=true&format=json"),{},12000);
+      job.result=normalizeItem(items);
+      cache.set(job.url,job.result);
+      active.delete(job.url);
+      return {status:"complete",data:toInfo(job.result,job.audioOnly)};
+    }
+    if(["FAILED","ABORTED","TIMED-OUT"].includes(job.status)){
+      active.delete(job.url);
+      // Keep the failure reason in Render logs so actor-side errors are diagnosable.
+      try{
+        const log=await fetch(apiUrl("/logs/"+encodeURIComponent(job.runId)),{headers:{Accept:"text/plain"},signal:AbortSignal.timeout(8000)});
+        const detail=log.ok?(await log.text()).slice(-2500):"Actor log unavailable (HTTP "+log.status+")";
+        console.error("[apify] run "+job.runId+" ended "+job.status+": "+detail);
+      }catch(error){
+        console.error("[apify] run "+job.runId+" ended "+job.status+"; log fetch failed: "+error.message);
+      }
+      throw new ApiError(422,"youtube_import");
+    }
+    return {status:"processing",jobId};
+  })().finally(()=>{job.polling=null;});
+  return job.polling;
+}
+export async function getYoutubeInfo(url,audioOnly=false){
+  const cached=getCached(url);
+  if(cached)return toInfo(cached,audioOnly);
+  const started=await startYoutubeInfo(url,audioOnly);
+  if(started.status==="complete")return started.data;
+  throw new ApiError(202,"processing");
+}
+async function saveRemoteFile(url,directory,filename){
+  if(!isMediaUrl(url))throw new ApiError(502,"failed");
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),240000);
+  try{
+    const response=await fetch(url,{signal:controller.signal,redirect:"follow"});
+    if(!response.ok||!response.body)throw new ApiError(502,"failed");
+    const declared=Number(response.headers.get("content-length")||0);
+    if(declared>MAX_BYTES)throw new ApiError(413,"failed");
+    let received=0;
+    const limiter=new Transform({transform(chunk,_encoding,callback){received+=chunk.length;if(received>MAX_BYTES)return callback(new ApiError(413,"failed"));callback(null,chunk);}});
     const filepath=path.join(directory,filename);
-    const stat=await fs.promises.stat(filepath);
-    if(!stat.isFile()||stat.size<1||stat.size>MAX_BYTES)
-      throw new ApiError(413,"failed");
-    return {
-      filepath,
-      filename:safeName(title||info.title,path.extname(filename).slice(1)||"mp4")
-    };
+    await pipeline(Readable.fromWeb(response.body),limiter,fs.createWriteStream(filepath,{flags:"wx"}));
+    if(received<1)throw new ApiError(502,"failed");
+    return filepath;
+  }catch(error){
+    if(error instanceof ApiError)throw error;
+    if(error.name==="AbortError")throw new ApiError(504,"server");
+    throw new ApiError(502,"failed");
+  }finally{clearTimeout(timer);}
+}
+export async function downloadYoutube(url,id,title){
+  const cached=getCached(url);
+  if(!cached)throw new ApiError(409,"youtube_import");
+  let remote,extension;
+  if(id==="v1080_mp4"){remote=cached.videoUrl;extension="mp4";}
+  else if(id==="a_original"){remote=cached.audioUrl;extension="m4a";}
+  else throw new ApiError(400,"invalid");
+  if(!remote)throw new ApiError(422,"youtube_import");
+  const directory=await fs.promises.mkdtemp(path.join(os.tmpdir(),"vaeo-apify-"));
+  try{
+    const filepath=await saveRemoteFile(remote,directory,"media."+extension);
+    return {filepath,filename:safeName(title||cached.title,extension)};
   }catch(error){
     await fs.promises.rm(directory,{recursive:true,force:true});
     throw error;
