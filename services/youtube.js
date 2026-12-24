@@ -16,7 +16,7 @@ const AUDIO_FORMATS=new Set(["mp3"]);
 
 function runYtDlp(args,timeout=90000,maxOutput=12_000_000){
   return new Promise((resolve,reject)=>{
-    const child=spawn(YTDLP,["--ffmpeg-location",FFMPEG_DIR,...args],{stdio:["ignore","pipe","pipe"]});
+    const child=spawn(YTDLP,["--ffmpeg-location",FFMPEG_DIR,"--js-runtimes","node","--remote-components","ejs:npm",...args],{stdio:["ignore","pipe","pipe"]});
     let stdout="",stderr="",settled=false;
     const finish=(error,value)=>{
       if(settled)return;
