@@ -3,6 +3,7 @@ import path from "node:path";
 import {fileURLToPath} from "node:url";
 import ffmpegPath from "ffmpeg-static";
 import ffprobe from "ffprobe-static";
+if(process.env.VERCEL){console.log("Skipping media binary setup on Vercel; media processing runs on Render.");process.exit(0)}
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),".."),bin=path.join(root,"bin");
 fs.mkdirSync(bin,{recursive:true});
 function copy(src,name){if(!src||!fs.existsSync(src))throw new Error("Missing binary: "+src);const dst=path.join(bin,name);fs.copyFileSync(src,dst);fs.chmodSync(dst,0o755)}
