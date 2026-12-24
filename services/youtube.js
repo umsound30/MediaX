@@ -106,6 +106,16 @@ export async function downloadYoutube(url,id,title,details){
   const format=info.formats.find(item=>item.id===id);
   if(!format)throw new ApiError(400,"invalid");
 
+  if(format.type==="video"){
+    const height=Number(format.quality);
+    if(!Number.isInteger(height)||height<1||height>MAX_HEIGHT||!VIDEO_FORMATS.has(String(format.container).toLowerCase()))
+      throw new ApiError(400,"invalid");
+  }else if(format.type==="audio"){
+    if(!AUDIO_FORMATS.has(String(format.container).toLowerCase()))throw new ApiError(400,"invalid");
+  }else{
+    throw new ApiError(400,"invalid");
+  }
+
   const directory=await fs.promises.mkdtemp(path.join(os.tmpdir(),"vaeo-youtube-"));
   const template=path.join(directory,"%(title).80s-%(id)s.%(ext)s");
   const args=[
@@ -125,7 +135,7 @@ export async function downloadYoutube(url,id,title,details){
       throw new ApiError(400,"invalid");
     args.push(
       "-f",
-      "bestvideo[height<="+height+"][ext=mp4]+bestaudio[ext=m4a]/best[height<="+height+"][ext=mp4]/best[height<="+height+"]",
+      "bestvideo[height<="+height+"]+bestaudio/best[height<="+height+"]",
       "--merge-output-format","mp4"
     );
   }else if(format.type==="audio"){
