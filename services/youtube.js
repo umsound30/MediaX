@@ -11,15 +11,16 @@ const DEFAULT_ACTOR="streamers~youtube-video-downloader";
 const QUALITY_OPTIONS=new Set(["144p","240p","360p","480p","720p","1080p","1440p","2160p"]);
 function actorId(){
   let value=String(process.env.YT_ACTOR||DEFAULT_ACTOR).trim();
-  if(/^https?:\\/\\//i.test(value)){
+  if(value.startsWith("https://")||value.startsWith("http://")){
     try{
       const parsed=new URL(value);
-      if(!/(^|\\.)apify\\.com$/i.test(parsed.hostname))throw new Error("invalid actor URL");
+      const host=parsed.hostname.toLowerCase();
+      if(host!=="apify.com"&&!host.endsWith(".apify.com"))throw new Error("invalid actor URL");
       value=parsed.pathname.split("/").filter(Boolean).slice(0,2).join("~");
     }catch{throw new ApiError(503,"setup");}
   }
-  value=value.replace(/^\\/+|\\/+$/g,"").replace(/\\//g,"~");
-  if(!/^[a-zA-Z0-9_~-]+$/.test(value))throw new ApiError(503,"setup");
+  value=value.split("/").filter(Boolean).join("~");
+  if(!value||[...value].some(ch=>!/[a-zA-Z0-9_~-]/.test(ch)))throw new ApiError(503,"setup");
   return value;
 }
 function preferredQuality(){
