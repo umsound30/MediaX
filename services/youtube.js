@@ -20,9 +20,9 @@ async function runActor(url) {
   const token=process.env.APIFY_TOKEN;
   if(!token)throw new ApiError(503,"setup");
   const controller=new AbortController();
-  const timer=setTimeout(()=>controller.abort(),210000);
+  const timer=setTimeout(()=>controller.abort(),27000);
   try {
-    const response=await fetch(ACTOR_URL+"?token="+encodeURIComponent(token)+"&timeout=180",{
+    const response=await fetch(ACTOR_URL+"?token="+encodeURIComponent(token)+"&timeout=22",{
       method:"POST",
       headers:{"Content-Type":"application/json","Accept":"application/json"},
       body:JSON.stringify({
@@ -38,6 +38,7 @@ async function runActor(url) {
       const body=(await response.text()).slice(0,1200);
       console.error("[apify] Actor request failed:",response.status,body);
       if(response.status===401||response.status===403)throw new ApiError(503,"setup");
+      if(response.status===408||body.includes("TIMED-OUT")||body.includes("run-failed"))throw new ApiError(504,"youtube_import");
       if(response.status===429)throw new ApiError(503,"youtube_import");
       throw new ApiError(502,"failed");
     }
@@ -51,7 +52,7 @@ async function runActor(url) {
     return item;
   } catch(error) {
     if(error instanceof ApiError)throw error;
-    if(error.name==="AbortError")throw new ApiError(504,"server");
+    if(error.name==="AbortError")throw new ApiError(504,"youtube_import");
     console.error("[apify] Request error:",error.message);
     throw new ApiError(502,"failed");
   } finally {
