@@ -137,7 +137,21 @@ async function bad(r){var b={};try{b=await r.json()}catch(e){}throw{code:ERR[b.e
 async function info(v,mode){
 await READY;if(!LIVE)throw{code:"offline"};if(!CONFIGURED)throw{code:"setup"}
 var r;try{r=await fetch(API_BASE+"/api/media/info",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url:v,mode:mode,authorized:true})})}catch(e){throw{code:"server"}}
-if(!r.ok)await bad(r);return r.json()}
+if(!r.ok)await bad(r);
+var result=await r.json();
+if(result.status==="complete")return result.data;
+if(result.status!=="processing"||!result.jobId)throw{code:"youtube_import"};
+var deadline=Date.now()+6*60*1000;
+while(Date.now()<deadline){
+await new Promise(function(resolve){setTimeout(resolve,1800)});
+try{r=await fetch(API_BASE+"/api/media/info/"+encodeURIComponent(result.jobId),{cache:"no-store"})}catch(e){throw{code:"server"}}
+if(!r.ok)await bad(r);
+result=await r.json();
+if(result.status==="complete")return result.data;
+if(result.status!=="processing")throw{code:"youtube_import"};
+}
+throw{code:"youtube_import"};
+}
 
 function dl(mode){
 var au=mode==="audio",root=el("div","box dl"),id="u"+mode;
