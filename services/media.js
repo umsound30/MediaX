@@ -113,13 +113,21 @@ function runYoutubeOnce(args,timeout) {
   });
 }
 
-async function runYoutube(args,{timeout=18000}={}) {
+async function runYoutube(args,{timeout=36000}={}) {
+  /*
+   * YouTube-only client fallback sequence.
+   * Start with yt-dlp's current default client selection, then try clients
+   * that can expose a player response on different network environments.
+   * Keep attempts bounded so the API does not sit open indefinitely.
+   */
   const clients=[
-    ["web_safari",["--extractor-args","youtube:player_client=web_safari"]],
-    ["android",["--extractor-args","youtube:player_client=android"]]
+    ["default",[]],
+    ["tv_embedded",["--extractor-args","youtube:player_client=tv_embedded"]],
+    ["mweb",["--extractor-args","youtube:player_client=mweb"]],
+    ["ios",["--extractor-args","youtube:player_client=ios"]]
   ];
   let lastError;
-  const perAttempt=Math.max(8000,Math.floor(timeout/clients.length));
+  const perAttempt=Math.max(7000,Math.floor(timeout/clients.length));
   for(const [name,clientArgs] of clients) {
     try {
       return await runYoutubeOnce([...clientArgs,...args],perAttempt);
