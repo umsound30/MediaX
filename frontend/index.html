@@ -117,7 +117,6 @@ header.open .nav{display:flex}.nav a.l{padding:14px 0;border-bottom:1px solid va
 </div>
 <p class="cp">&copy; 2026 Vaeo &middot; Not affiliated with YouTube or Instagram.</p>
 </div></footer>
-<script src="youtube-converter.js"></script>
 <script>
 // Live mode is detected automatically: the page calls GET /api/health on its own origin.
 // If the backend answers, real requests are used; otherwise the page runs in demo mode.
@@ -128,8 +127,7 @@ var READY=fetch(API_BASE+"/api/health").then(async function(r){if(r.ok){LIVE=tru
 var $=function(s,r){return(r||document).querySelector(s)};
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
 var HOST={youtube:/^(www\.|m\.|music\.)?(youtube\.com|youtu\.be)$/i,instagram:/^(www\.)?instagram\.com$/i};
-var ERR={offline:["Server unreachable","Start the Vaeo server (npm start in the server folder), then open http://localhost:3000."],invalid:["Invalid URL","Please enter a valid YouTube or Instagram URL."],unsupported:["Unsupported URL","This URL isn't currently supported by Vaeo."],private:["Private content","The platform explicitly reports that this media is private."],restricted:["Access restricted","The platform requires sign-in, membership, or another access permission. Vaeo cannot bypass that restriction."],failed:["Processing failed","We couldn't process this URL. Please verify the URL and try again."],server:["Server error","Vaeo is temporarily unable to process this request. Please try again later."],rate:["Rate limit","Too many requests were made in a short period. Please wait and try again."]};
-ERR.youtube_import=["YouTube URL extraction is unavailable","To process a video you own, export or download it using YouTube official tools, then upload the file on the YouTube page. Vaeo converts authorized files but does not extract streams from YouTube URLs."];
+var ERR={youtube_import:["YouTube downloads unavailable","The YouTube download provider is currently unavailable. Vaeo cannot retrieve streams from this link right now."],offline:["Server unreachable","Start the Vaeo server (npm start in the server folder), then open http://localhost:3000."],invalid:["Invalid URL","Please enter a valid YouTube or Instagram URL."],unsupported:["Unsupported URL","This URL isn't currently supported by Vaeo."],private:["Private content","The platform explicitly reports that this media is private."],restricted:["Access restricted","The platform requires sign-in, membership, or another access permission. Vaeo cannot bypass that restriction."],failed:["Processing failed","We couldn't process this URL. Please verify the URL and try again."],server:["Server error","Vaeo is temporarily unable to process this request. Please try again later."],rate:["Rate limit","Too many requests were made in a short period. Please wait and try again."]};
 function kind(v){var u;try{u=new URL(v)}catch(e){return"invalid"}
 if(!/^https?:$/.test(u.protocol))return"invalid";
 return HOST.youtube.test(u.hostname)?"youtube":HOST.instagram.test(u.hostname)?"instagram":"unsupported"}
@@ -137,13 +135,11 @@ function dur(s){var h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return(h
 function code(st){return st==403||st==404?"private":st==422?"unsupported":st==429?"rate":st>=500?"server":"failed"}
 async function bad(r){var b={};try{b=await r.json()}catch(e){}throw{code:ERR[b.error]?b.error:code(r.status)}}
 async function info(v,mode){
-if(kind(v)==="youtube")throw{code:"youtube_import"};
 await READY;if(!LIVE)throw{code:"offline"};if(!CONFIGURED)throw{code:"setup"}
 var r;try{r=await fetch(API_BASE+"/api/media/info",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url:v,mode:mode,authorized:true})})}catch(e){throw{code:"server"}}
 if(!r.ok)await bad(r);return r.json()}
 
 function dl(mode){
-if(mode==="youtube")return youtubeImport(false);if(mode==="audio")return youtubeImport(true);
 var au=mode==="audio",root=el("div","box dl"),id="u"+mode;
 root.innerHTML='<label class="lb" for="'+id+'">Media URL</label><div class="field"><input id="'+id+'" type="url" placeholder="Paste a '+(au?"YouTube":"YouTube or Instagram")+' URL" autocomplete="off"><button type="button" class="paste">Paste</button></div>'+
 '<label class="permission"><input class="permit" type="checkbox"> I own this content or have permission to save it, and my use complies with applicable law and platform terms.</label>'+
@@ -214,13 +210,13 @@ c.appendChild(el("span","tag",live?"Live":"Coming soon"));c.appendChild(el("h3",
 function steps(a){return'<ol class="steps">'+a.map(function(s,i){return'<li class="box"><span class="n">0'+(i+1)+'</span><h3>'+s+'</h3></li>'}).join("")+'</ol>'}
 var HOW='<section class="alt"><div class="wrap"><h2>How it works</h2>'+steps(["Paste URL","Process media","Select format","Save available media"])+'</div></section>';
 var P={
-home:["Vaeo — Download media. Simply.",'<div class="wrap hero"><h1>Download media. Simply.</h1><p class="s">Vaeo converts media files you own and processes supported Instagram links. For YouTube, upload a file exported through YouTube&#39;s official tools.</p><div data-dl="any"></div><p class="src">YouTube file conversion · Instagram links</p></div>'+
+home:["Vaeo — Download media. Simply.",'<div class="wrap hero"><h1>Download media. Simply.</h1><p class="s">Vaeo provides a straightforward way to process supported YouTube and Instagram media links and save available video or audio formats.</p><div data-dl="any"></div><p class="src">Supported sources: YouTube · Instagram</p></div>'+
 '<section class="alt"><div class="wrap"><h2>How it works</h2><div class="grid"><div class="box"><span class="n">01</span><h3>Paste URL</h3><p>Copy a public link and paste it above.</p></div><div class="box"><span class="n">02</span><h3>Process URL</h3><p>We retrieve the available media information.</p></div><div class="box"><span class="n">03</span><h3>Select format</h3><p>Choose a video or audio format and save it.</p></div></div></div></section>'+
 '<section><div class="wrap"><h2>Built for simplicity</h2><p class="txt">Clear interface · Fast processing · Straightforward results</p></div></section>'+
 '<section class="alt"><div class="wrap"><h2>More projects</h2><p class="txt" style="margin-bottom:32px">Other things we are building.</p><div data-sites></div></div></section><section><div class="wrap"><h2>FAQ</h2><div data-faq="0,3,4,5"></div></div></section>'],
-youtube:["YouTube Video Converter — Vaeo",'<div class="wrap ph"><h1>YouTube Video Converter</h1><p class="s">For videos you own, export or download the file using YouTube official tools, then upload it here to convert formats.</p><div data-dl="youtube"></div></div><section class="alt"><div class="wrap"><h2>Supported output</h2><ul class="ul"><li>MP4</li><li>MKV</li><li>WEBM</li><li>Up to 300 MB per file</li></ul><p class="txt" style="margin:24px auto 0;font-size:15px">Vaeo does not extract or download streams directly from YouTube URLs.</p></div></section>'+HOW],
+youtube:["YouTube Media Downloader — Vaeo",'<div class="wrap ph"><h1>YouTube Media Downloader</h1><p class="s">Process supported YouTube URLs and select an available video or audio format.</p><div data-dl="youtube"></div></div><section class="alt"><div class="wrap"><h2>Supported media</h2><ul class="ul"><li>Video</li><li>Audio</li><li>Available resolutions</li><li>Available audio qualities</li></ul></div></section>'+HOW],
 instagram:["Instagram Media Downloader — Vaeo",'<div class="wrap ph"><h1>Instagram Media Downloader</h1><p class="s">Process supported Instagram media URLs and save available media formats where permitted.</p><div data-dl="instagram"></div></div><section class="alt"><div class="wrap"><h2>Supported content</h2><ul class="ul"><li>Public posts</li><li>Public reels</li><li>Public videos</li><li>Available audio</li></ul><p class="txt" style="margin:24px auto 0;font-size:15px">Not every Instagram URL can be processed. Availability depends on the content and its privacy settings.</p></div></section>'+HOW],
-audio:["Audio Converter — Vaeo",'<div class="wrap ph"><h1>Audio Converter</h1><p class="s">Upload a video or audio file you own and convert it to MP3, M4A, OPUS, WAV or FLAC.</p><div data-dl="audio"></div></div>'],
+audio:["Audio Downloader — Vaeo",'<div class="wrap ph"><h1>Audio Downloader</h1><p class="s">Extract available audio from supported YouTube links.</p><div data-dl="audio"></div></div>'],
 faq:["FAQ — Vaeo",'<div class="wrap ph"><h1>Frequently asked questions</h1><p class="s">Answers to common questions about Vaeo.</p><div data-faq="all"></div></div>'],
 about:["About — Vaeo",'<div class="wrap ph"><h1>About Vaeo</h1><p class="txt">Vaeo is a straightforward media utility built to make supported media processing simple and accessible. Our goal is to provide a clean interface without unnecessary complexity.</p><h2>Our principles</h2><div class="grid" style="text-align:left"><div class="box"><h3>Simple</h3><p>Clear controls and an easy-to-understand workflow.</p></div><div class="box"><h3>Reliable</h3><p>Straightforward processing and clear error messages.</p></div><div class="box"><h3>Responsible</h3><p>Designed with platform rules, copyright, and user privacy in mind.</p></div></div></div>']};
 function render(){
