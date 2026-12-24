@@ -3,11 +3,13 @@
   "version": "1.2.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "check": "node --check server.js && node --check services/media.js && node --check services/converter.js && node --check scripts/setup-media.js && node --check utils/validate.js",
+    "check": "node --check server.js && node --check services/media.js && node --check services/youtube.js && node --check services/converter.js && node --check scripts/setup-media.js && node --check utils/validate.js",
     "setup:media": "node scripts/setup-media.js",
     "postinstall": "node scripts/setup-media.js"
   },
@@ -18,7 +20,6 @@
     "express-rate-limit": "^7.4.0",
     "ffmpeg-static": "^5.2.0",
     "ffprobe-static": "^3.1.0",
-    "helmet": "^7.1.0",
-    "multer": "^2.0.2"
+    "helmet": "^7.1.0"
   }
 }
