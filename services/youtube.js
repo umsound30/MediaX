@@ -10,7 +10,15 @@ const API="https://api.apify.com/v2";
 const DEFAULT_ACTOR="streamers~youtube-video-downloader";
 const QUALITY_OPTIONS=new Set(["144p","240p","360p","480p","720p","1080p","1440p","2160p"]);
 function actorId(){
-  const value=(process.env.YT_ACTOR||DEFAULT_ACTOR).trim();
+  let value=String(process.env.YT_ACTOR||DEFAULT_ACTOR).trim();
+  if(/^https?:\\/\\//i.test(value)){
+    try{
+      const parsed=new URL(value);
+      if(!/(^|\\.)apify\\.com$/i.test(parsed.hostname))throw new Error("invalid actor URL");
+      value=parsed.pathname.split("/").filter(Boolean).slice(0,2).join("~");
+    }catch{throw new ApiError(503,"setup");}
+  }
+  value=value.replace(/^\\/+|\\/+$/g,"").replace(/\\//g,"~");
   if(!/^[a-zA-Z0-9_~-]+$/.test(value))throw new ApiError(503,"setup");
   return value;
 }
@@ -27,6 +35,7 @@ const active=new Map();
 
 // Log configuration presence only; never print or expose the secret value.
 console.info("[apify] APIFY_TOKEN configured:",Boolean(String(process.env.APIFY_TOKEN||"").trim()));
+console.info("[apify] YT_ACTOR configuration valid:",(()=>{try{actorId();return true;}catch{return false;}})());
 
 function token(){const value=String(process.env.APIFY_TOKEN||"").trim();if(!value)throw new ApiError(503,"setup");return value;}
 function apiUrl(pathname){return API+pathname+(pathname.includes("?")?"&":"?")+"token="+encodeURIComponent(token());}
