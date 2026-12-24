@@ -40,6 +40,14 @@ function runYtDlp(args,timeout=90000,maxOutput=12_000_000){
     child.on("close",code=>{
       if(code===0)return finish(null,stdout.trim());
       const message=stderr.toLowerCase();
+      // Sanitized diagnostics distinguish actual restrictions from generic verification failures.
+      const diagnostic=stderr.slice(-2400).replace(/https?:\\/\\/[^\\s]+/g,"[url]");
+      console.warn("[yt-dlp YouTube diagnostic]",JSON.stringify({
+        category:/\\b(private video|this video is private|video is private|private account)\\b/.test(message)?"private":
+          /members.only|sign in|login required|log in to|authentication required|age.restricted|confirm your age/.test(message)?"restricted":"other",
+        exitCode:code,
+        stderr:diagnostic
+      }));
       if(/\b(private video|this video is private|video is private|private account)\b/.test(message))
         return finish(new ApiError(403,"private"));
       if(/members.only|sign in|login required|log in to|authentication required|age.restricted|confirm your age/.test(message))
