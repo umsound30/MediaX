@@ -25,7 +25,10 @@ const jobs=new Map();
 const cache=new Map();
 const active=new Map();
 
-function token(){const value=process.env.APIFY_TOKEN;if(!value)throw new ApiError(503,"setup");return value;}
+// Log configuration presence only; never print or expose the secret value.
+console.info("[apify] APIFY_TOKEN configured:",Boolean(String(process.env.APIFY_TOKEN||"").trim()));
+
+function token(){const value=String(process.env.APIFY_TOKEN||"").trim();if(!value)throw new ApiError(503,"setup");return value;}
 function apiUrl(pathname){return API+pathname+(pathname.includes("?")?"&":"?")+"token="+encodeURIComponent(token());}
 function getCached(url){const value=cache.get(url);if(!value||value.expires<Date.now()){cache.delete(url);return null;}return value;}
 function normalizeItem(items){
@@ -59,7 +62,7 @@ async function fetchJson(url,options={},timeout=12000){
     if(!response.ok){
       const detail=JSON.stringify(body).slice(0,700);
       console.error("[apify] HTTP "+response.status+": "+detail);
-      if(response.status===401||response.status===403)throw new ApiError(503,"setup");
+      if(response.status===401||response.status===403){console.error("[apify] authentication/permission rejected (HTTP "+response.status+"). Check the server token and Apify account permissions.");throw new ApiError(502,"youtube_import");}
       if(response.status===429)throw new ApiError(503,"youtube_import");
       throw new ApiError(502,"youtube_import");
     }
