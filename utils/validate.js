@@ -33,7 +33,7 @@ export function classify(raw) {
 }
 
 // Hosts we are willing to stream files from (provider CDNs only).
-const MEDIA_HOSTS = [/(^|\.)vidkraken\.com$/i, /(^|\.)cdninstagram\.com$/i, /(^|\.)fbcdn\.net$/i, /(^|\.)apify\.com$/i, /(^|\.)apifyusercontent\.com$/i];
+const MEDIA_HOSTS = [/(^|\.)vidkraken\.com$/i, /(^|\.)cdninstagram\.com$/i, /(^|\.)fbcdn\.net$/i, /(^|\.)apify\.com$/i, /(^|\.)apifyusercontent\.com$/i, /(^|\.)googlevideo\.com$/i, /(^|\.)s3[.-][a-z0-9-]+\.amazonaws\.com$/i, /(^|\.)s3\.amazonaws\.com$/i];
 export function isMediaUrl(raw) {
   try {
     const u = new URL(raw);
